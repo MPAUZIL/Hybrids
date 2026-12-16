@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { isAdmin, loadSettings, saveSettings } from "@/lib/settings-store";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** ?scope=ui returns only the interface texts (public). Otherwise the full settings (admin). */
+export async function GET(req: Request) {
+  const s = await loadSettings();
+  if (new URL(req.url).searchParams.get("scope") === "ui") return NextResponse.json({ ui: s.ui });
+  if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });
+  return NextResponse.json(s);
+}
+
+export async function PUT(req: Request) {
+  if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });
+  try {
+    return NextResponse.json(await saveSettings(await req.json()));
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return NextResponse.json(
+      { error: `Could not save settings: ${msg}. On hosts with a read-only disk (such as Vercel), use Export and commit config/settings.json instead.` },
+      { status: 500 },
+    );
+  }
+}

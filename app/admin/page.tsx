@@ -1,0 +1,464 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "@/lib/settings-defaults";
+
+type Kind = "text" | "textarea" | "code" | "number" | "effort" | "claudeModel" | "geminiModel" | "checkbox" | "aspect";
+
+interface FieldDef {
+  path: string;
+  label: string;
+  help?: string;
+  kind: Kind;
+  rows?: number;
+}
+
+interface SectionDef {
+  id: string;
+  title: string;
+  intro: string;
+  fields: FieldDef[];
+}
+
+const CLAUDE_PRESETS = [
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5: best quality (default)" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5: faster and about half the price" },
+  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5: fastest and cheapest" },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2: most capable, slowest and most expensive" },
+];
+
+const EFFORTS =["default", "low", "medium", "high", "xhigh", "max"];
+const ASPECTS = ["", "1:1", "3:4", "4:3", "2:3", "3:2", "9:16", "16:9", "4:5", "5:4", "21:9"];
+
+const SECTIONS: SectionDef[] = [
+  {
+    id: "questions",
+    title: "Questions",
+    intro: "Step 2. Claude sees both photos and descriptions and writes the questions that connect the two objects.",
+    fields: [
+      {
+        path: "questions.model",
+        label: "Claude model",
+        kind: "claudeModel",
+        help: "Each Claude task has its own model choice, so you can, for example, use Sonnet here and Opus for the hybrid concept.",
+      },
+      {
+        path: "questions.effort",
+        label: "Effort",
+        kind: "effort",
+        help: "How hard Claude thinks. Higher is slower and costs more. 'default' sends nothing (needed for older models such as Haiku 4.5).",
+      },
+      { path: "questions.count", label: "Number of questions", kind: "number", help: "1–12" },
+      {
+        path: "questions.system",
+        label: "System prompt",
+        kind: "code",
+        rows: 14,
+        help: "Claude's role and rules for writing questions. Each question is returned with: who it is for (A, B or both), a theme, the question, and suggested answers.",
+      },
+      {
+        path: "questions.userTemplate",
+        label: "Request message",
+        kind: "code",
+        rows: 3,
+        help: "Sent after the two objects. Placeholders: {count} {nameA} {nameB}",
+      },
+    ],
+  },
+  {
+    id: "hybrid",
+    title: "Hybrid concept",
+    intro: "Step 3a. Claude reads the objects and all answers and returns a title, a concept text, and a prompt for the image model.",
+    fields: [
+      { path: "hybrid.model", label: "Claude model", kind: "claudeModel", help: "Can differ from the questions model." },
+      { path: "hybrid.effort", label: "Effort", kind: "effort" },
+      {
+        path: "hybrid.system",
+        label: "System prompt",
+        kind: "code",
+        rows: 14,
+        help: "Rules for the hybrid. It must return: title, concept, image_prompt (the image_prompt is what the image model receives).",
+      },
+      {
+        path: "hybrid.userTemplate",
+        label: "Request message",
+        kind: "code",
+        rows: 3,
+        help: "Sent after the two objects. Placeholders: {transcript} {nameA} {nameB}",
+      },
+      {
+        path: "hybrid.transcriptItemTemplate",
+        label: "Transcript: one question",
+        kind: "code",
+        rows: 3,
+        help: "How each question and its answers are written into {transcript}. Placeholders: {n} {to} {question} {answers}",
+      },
+      { path: "hybrid.noAnswerText", label: "Text for an empty answer", kind: "text" },
+    ],
+  },
+  {
+    id: "image",
+    title: "Image",
+    intro: "Step 3b. Gemini generates the hybrid image.",
+    fields: [
+      {
+        path: "image.model",
+        label: "Gemini image model",
+        kind: "geminiModel",
+        help: "Leave empty to use GEMINI_IMAGE_MODEL from .env.local (or gemini-2.5-flash-image).",
+      },
+      {
+        path: "image.promptTemplate",
+        label: "Image prompt",
+        kind: "code",
+        rows: 6,
+        help: "The full text sent to Gemini. Placeholders: {image_prompt} {title} {concept}",
+      },
+      {
+        path: "image.sendPhotos",
+        label: "Send both participants' photos to Gemini",
+        kind: "checkbox",
+        help: "On: Gemini blends the real photos. Off: it draws only from the text.",
+      },
+      { path: "image.aspectRatio", label: "Aspect ratio", kind: "aspect", help: "Empty = the model decides." },
+    ],
+  },
+  {
+    id: "shared",
+    title: "Object description",
+    intro: "How each participant's object is introduced to Claude (used in both Claude steps, followed by the photo).",
+    fields: [
+      {
+        path: "shared.objectTemplate",
+        label: "Object template",
+        kind: "code",
+        rows: 3,
+        help: "Placeholders: {id} (A or B) {name} {desc}",
+      },
+    ],
+  },
+  {
+    id: "ui",
+    title: "Interface texts",
+    intro: "Every text participants see on the tool page.",
+    fields: [
+      { path: "ui.titleStart", label: "Title", kind: "text" },
+      { path: "ui.titleAccent", label: "Title (colored part)", kind: "text" },
+      { path: "ui.steps.0", label: "Step 1 name", kind: "text" },
+      { path: "ui.steps.1", label: "Step 2 name", kind: "text" },
+      { path: "ui.steps.2", label: "Step 3 name", kind: "text" },
+      { path: "ui.participantLabel", label: "Participant label", kind: "text", help: "Shown as “<label> A” / “<label> B”." },
+      { path: "ui.nameLabel", label: "Name field label", kind: "text" },
+      { path: "ui.namePlaceholder", label: "Name field placeholder", kind: "text" },
+      { path: "ui.objectLabel", label: "Object field label", kind: "text" },
+      { path: "ui.objectPlaceholder", label: "Object field placeholder", kind: "textarea", rows: 3 },
+      { path: "ui.dropHint", label: "Picture area: main text", kind: "text" },
+      { path: "ui.dropSubhint", label: "Picture area: small text", kind: "text" },
+      { path: "ui.readyLabel", label: "Ready checkbox", kind: "text" },
+      { path: "ui.exploreButton", label: "Button: go to questions", kind: "text" },
+      { path: "ui.answerPlaceholder", label: "Answer placeholder", kind: "text" },
+      { path: "ui.newQuestionsButton", label: "Button: new questions", kind: "text" },
+      { path: "ui.generateButton", label: "Button: generate hybrid", kind: "text" },
+      { path: "ui.anotherVersionButton", label: "Button: another version", kind: "text" },
+      { path: "ui.loadingQuestions", label: "Loading: questions", kind: "text" },
+      { path: "ui.loadingConcept", label: "Loading: concept", kind: "text" },
+      { path: "ui.loadingImage", label: "Loading: image", kind: "text" },
+    ],
+  },
+];
+
+const getPath = (obj: unknown, path: string): unknown =>
+  path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], obj);
+
+function setPath<T>(obj: T, path: string, value: unknown): T {
+  const copy = structuredClone(obj);
+  const keys = path.split(".");
+  let o = copy as Record<string, unknown>;
+  keys.slice(0, -1).forEach((k) => (o = o[k] as Record<string, unknown>));
+  o[keys.at(-1)!] = value;
+  return copy;
+}
+
+export default function AdminPage() {
+  const [password, setPassword] = useState("");
+  const [needPassword, setNeedPassword] = useState(false);
+  const [saved, setSaved] = useState<Settings | null>(null);
+  const [draft, setDraft] = useState<Settings | null>(null);
+  const [models, setModels] = useState<{ claude: { id: string; name: string }[]; gemini: string[] }>({
+    claude: [],
+    gemini: [],
+  });
+  const [tab, setTab] = useState("questions");
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const headers = useCallback(
+    (): Record<string, string> => ({ "content-type": "application/json", "x-admin-password": password }),
+    [password],
+  );
+
+  const load = useCallback(async () => {
+    const r = await fetch("/api/settings", { headers: headers() });
+    if (r.status === 401) {
+      setNeedPassword(true);
+      if (password) setMsg({ kind: "err", text: "Wrong password." });
+      return;
+    }
+    const s = mergeSettings(await r.json());
+    setNeedPassword(false);
+    setMsg(null);
+    setSaved(s);
+    setDraft(s);
+    fetch("/api/models", { headers: headers() })
+      .then((r) => r.json())
+      .then((m) => m.claude && setModels(m))
+      .catch(() => {});
+  }, [headers, password]);
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const dirty = useMemo(() => JSON.stringify(saved) !== JSON.stringify(draft), [saved, draft]);
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  async function save() {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      const r = await fetch("/api/settings", { method: "PUT", headers: headers(), body: JSON.stringify(draft) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+      const s = mergeSettings(j);
+      setSaved(s);
+      setDraft(s);
+      setMsg({ kind: "ok", text: "Saved. The tool uses the new settings from the next request." });
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function exportJson() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(draft, null, 2)], { type: "application/json" }));
+    a.download = "mediating-hybrids-settings.json";
+    a.click();
+  }
+
+  async function importJson(file: File) {
+    try {
+      setDraft(mergeSettings(JSON.parse(await file.text())));
+      setMsg({ kind: "ok", text: `Loaded ${file.name}. Review it, then press Save.` });
+    } catch {
+      setMsg({ kind: "err", text: "That file is not valid settings JSON." });
+    }
+  }
+
+  if (needPassword) {
+    return (
+      <main className="admin-login">
+        <h1>Settings</h1>
+        <p>Enter the admin password (ADMIN_PASSWORD in .env.local).</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            load();
+          }}
+        >
+          <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button className="primary" type="submit">Open</button>
+        </form>
+        {msg && <div className={msg.kind === "err" ? "error" : "okmsg"}>{msg.text}</div>}
+      </main>
+    );
+  }
+
+  if (!draft || !saved) return <main className="loading"><div className="spinner" /></main>;
+
+  const section = SECTIONS.find((s) => s.id === tab)!;
+  const changedIn = (s: SectionDef) => s.fields.some((f) => getPath(draft, f.path) !== getPath(saved, f.path));
+
+  return (
+    <div className="admin">
+      <header>
+        <h1>
+          {draft.ui.titleStart} <span>{draft.ui.titleAccent}</span> · Settings
+        </h1>
+        <div className="row">
+          <a className="ghost" href="/" target="_blank" rel="noreferrer">Open tool ↗</a>
+          <button className="ghost" onClick={exportJson}>Export</button>
+          <button className="ghost" onClick={() => fileRef.current?.click()}>Import</button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) importJson(f);
+              e.target.value = "";
+            }}
+          />
+          <button className="ghost" disabled={!dirty} onClick={() => setDraft(saved)}>Discard changes</button>
+          <button className="primary" disabled={!dirty || saving} onClick={save}>
+            {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+          </button>
+        </div>
+      </header>
+
+      <div className="admin-body">
+        <nav>
+          {SECTIONS.map((s) => (
+            <button key={s.id} className={tab === s.id ? "on" : ""} onClick={() => setTab(s.id)}>
+              {s.title}
+              {changedIn(s) && <span className="dot" title="Unsaved changes" />}
+            </button>
+          ))}
+          <hr />
+          <button
+            className="danger"
+            onClick={() => {
+              if (confirm("Reset ALL settings to the defaults? (Nothing is saved until you press Save.)"))
+                setDraft(structuredClone(DEFAULT_SETTINGS));
+            }}
+          >
+            Reset everything to defaults
+          </button>
+        </nav>
+
+        <section className="admin-main">
+          {msg && <div className={msg.kind === "err" ? "error" : "okmsg"}>{msg.text}</div>}
+          <h2>{section.title}</h2>
+          <p className="intro">{section.intro}</p>
+
+          {section.fields.map((f) => {
+            const value = getPath(draft, f.path);
+            const def = getPath(DEFAULT_SETTINGS, f.path);
+            const changed = value !== getPath(saved, f.path);
+            const set = (v: unknown) => setDraft((d) => setPath(d!, f.path, v));
+            return (
+              <div className={`field ${changed ? "changed" : ""}`} key={f.path}>
+                <div className="field-head">
+                  <label htmlFor={f.path}>{f.label}</label>
+                  {value !== def && (
+                    <button className="link" onClick={() => set(def)}>Reset to default</button>
+                  )}
+                </div>
+                <FieldInput f={f} value={value} set={set} models={models} />
+                {f.help && <small>{f.help}</small>}
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function FieldInput({
+  f,
+  value,
+  set,
+  models,
+}: {
+  f: FieldDef;
+  value: unknown;
+  set: (v: unknown) => void;
+  models: { claude: { id: string; name: string }[]; gemini: string[] };
+}) {
+  switch (f.kind) {
+    case "textarea":
+    case "code":
+      return (
+        <textarea
+          id={f.path}
+          className={f.kind === "code" ? "code" : ""}
+          rows={f.rows ?? 4}
+          value={String(value)}
+          onChange={(e) => set(e.target.value)}
+        />
+      );
+    case "number":
+      return (
+        <input id={f.path} type="number" min={1} max={12} value={Number(value)} onChange={(e) => set(Number(e.target.value))} />
+      );
+    case "checkbox":
+      return (
+        <label className="check">
+          <input id={f.path} type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} /> On
+        </label>
+      );
+    case "effort":
+      return (
+        <select id={f.path} value={String(value)} onChange={(e) => set(e.target.value)}>
+          {EFFORTS.map((x) => <option key={x}>{x}</option>)}
+        </select>
+      );
+    case "aspect":
+      return (
+        <select id={f.path} value={String(value)} onChange={(e) => set(e.target.value)}>
+          {ASPECTS.map((x) => <option key={x} value={x}>{x || "(model default)"}</option>)}
+        </select>
+      );
+    case "claudeModel": {
+      const ids = new Set(CLAUDE_PRESETS.map((p) => p.id));
+      const others = models.claude.filter((m) => !ids.has(m.id));
+      const known = ids.has(String(value)) || others.some((m) => m.id === value);
+      return (
+        <>
+          <select
+            id={f.path}
+            value={known ? String(value) : "__custom"}
+            onChange={(e) => set(e.target.value === "__custom" ? "" : e.target.value)}
+          >
+            <optgroup label="Recommended">
+              {CLAUDE_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>{p.label}</option>
+              ))}
+            </optgroup>
+            {others.length > 0 && (
+              <optgroup label="Other models on your account">
+                {others.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+                ))}
+              </optgroup>
+            )}
+            <option value="__custom">Custom model id…</option>
+          </select>
+          {!known && (
+            <input
+              style={{ marginTop: 8 }}
+              value={String(value)}
+              placeholder="e.g. claude-sonnet-5"
+              onChange={(e) => set(e.target.value)}
+            />
+          )}
+        </>
+      );
+    }
+    case "geminiModel": {
+      const listId = `${f.kind}-list`;
+      return (
+        <>
+          <input id={f.path} list={listId} value={String(value)} onChange={(e) => set(e.target.value)} placeholder="model id" />
+          <datalist id={listId}>
+            {models.gemini.map((m) => <option key={m} value={m} />)}
+          </datalist>
+        </>
+      );
+    }
+    default:
+      return <input id={f.path} value={String(value)} onChange={(e) => set(e.target.value)} />;
+  }
+}
