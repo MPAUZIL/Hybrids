@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "@/lib/settings-defaults";
+import ProjectsPanel from "@/components/admin/ProjectsPanel";
 
 type Kind = "text" | "textarea" | "code" | "number" | "effort" | "claudeModel" | "geminiModel" | "checkbox" | "aspect";
 
@@ -31,6 +32,56 @@ const EFFORTS =["default", "low", "medium", "high", "xhigh", "max"];
 const ASPECTS = ["", "1:1", "3:4", "4:3", "2:3", "3:2", "9:16", "16:9", "4:5", "5:4", "21:9"];
 
 const SECTIONS: SectionDef[] = [
+  {
+    id: "projects",
+    title: "Projects (Phase A)",
+    intro: "Create a project for each pair of participants. Each gets a link (or QR code) to open on their phone; on one computer, open both side by side. Data is saved in data/project_N/ and exported to exports/.",
+    fields: [],
+  },
+  {
+    id: "phaseA",
+    title: "Phase A texts",
+    intro: "Every text the participant sees in steps 1–18, in order.",
+    fields: [
+      { path: "phaseA.consentText", label: "Step 1: welcome and consent", kind: "textarea", rows: 6 },
+      { path: "phaseA.acceptButton", label: "Step 1: accept button", kind: "text" },
+      { path: "phaseA.declineButton", label: "Step 1: decline button", kind: "text" },
+      { path: "phaseA.declinedNotice", label: "Step 1: shown after declining (back at the start, nothing saved)", kind: "text" },
+      { path: "phaseA.nameQuestion", label: "Step 2: name question", kind: "text" },
+      { path: "phaseA.identityQuestion", label: "Step 3: cultural identity question", kind: "textarea", rows: 2 },
+      { path: "phaseA.objectIntro", label: "Step 4: object intro", kind: "textarea", rows: 4 },
+      { path: "phaseA.uploadText", label: "Step 5: upload", kind: "text" },
+      { path: "phaseA.galleryText", label: "Step 6: gallery", kind: "text", help: "Pictures come from the Identity_objects_gallery folder. Add files there; the file name becomes the caption." },
+      { path: "phaseA.searchText", label: "Step 7: web search", kind: "text", help: "Search returns only openly licensed images (Openverse, fallback Wikimedia Commons)." },
+      { path: "phaseA.searchPlaceholder", label: "Step 7: search box placeholder", kind: "text" },
+      { path: "phaseA.confirmText", label: "Step 9: confirm by naming", kind: "text" },
+      { path: "phaseA.confirmButton", label: "Step 9: confirm button", kind: "text" },
+      { path: "phaseA.analysisQuestions.0", label: "Step 10: question", kind: "text" },
+      { path: "phaseA.analysisQuestions.1", label: "Step 11: question", kind: "text" },
+      { path: "phaseA.analysisQuestions.2", label: "Step 12: question", kind: "text" },
+      { path: "phaseA.analysisQuestions.3", label: "Step 13: question", kind: "text" },
+      { path: "phaseA.analysisQuestions.4", label: "Step 14: question", kind: "text" },
+      { path: "phaseA.analysisQuestions.5", label: "Step 15: question", kind: "text" },
+      { path: "phaseA.featuresLoading", label: "Step 16: while the table is being built", kind: "text" },
+      { path: "phaseA.featuresText", label: "Step 17: features question", kind: "textarea", rows: 3 },
+      { path: "phaseA.moveButton", label: "Step 17: move-on button", kind: "text" },
+      { path: "phaseA.moveConfirm", label: "Step 17: asked when the participant writes that they want to move on", kind: "text" },
+      { path: "phaseA.finalText", label: "Step 18: final text", kind: "textarea", rows: 3, help: "{partner} = the partner’s name" },
+      { path: "phaseA.partnerFallback", label: "Step 18: used while the partner’s name is unknown", kind: "text" },
+      { path: "phaseA.exportButton", label: "Step 18: export button", kind: "text" },
+    ],
+  },
+  {
+    id: "features",
+    title: "Features table",
+    intro: "Steps 16–17. Claude sees the object photo, its name and the six answers (never the participant’s name or identity) and builds the table; then applies the participant’s corrections.",
+    fields: [
+      { path: "features.model", label: "Claude model", kind: "claudeModel" },
+      { path: "features.effort", label: "Effort", kind: "effort" },
+      { path: "features.system", label: "System prompt: building the table", kind: "code", rows: 16, help: "Claude returns parts, materials and textures with a crop box (0–1000) each, and colours with a hex code. The crops become the table pictures." },
+      { path: "features.correctionSystem", label: "System prompt: corrections", kind: "code", rows: 12, help: "Claude returns the whole updated table, a short reply, and move_on (true when the participant asks to finish)." },
+    ],
+  },
   {
     id: "questions",
     title: "Questions",
@@ -188,7 +239,7 @@ export default function AdminPage() {
     claude: [],
     gemini: [],
   });
-  const [tab, setTab] = useState("questions");
+  const [tab, setTab] = useState("projects");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -296,7 +347,7 @@ export default function AdminPage() {
           {draft.ui.titleStart} <span>{draft.ui.titleAccent}</span> · Settings
         </h1>
         <div className="row">
-          <a className="ghost" href="/" target="_blank" rel="noreferrer">Open tool ↗</a>
+          <a className="ghost" href="/hybrid" target="_blank" rel="noreferrer">Hybrid tool ↗</a>
           <button className="ghost" onClick={exportJson}>Export</button>
           <button className="ghost" onClick={() => fileRef.current?.click()}>Import</button>
           <input
@@ -341,6 +392,8 @@ export default function AdminPage() {
           {msg && <div className={msg.kind === "err" ? "error" : "okmsg"}>{msg.text}</div>}
           <h2>{section.title}</h2>
           <p className="intro">{section.intro}</p>
+
+          {section.id === "projects" && <ProjectsPanel headers={headers} />}
 
           {section.fields.map((f) => {
             const value = getPath(draft, f.path);

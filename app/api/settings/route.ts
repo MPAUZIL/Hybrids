@@ -7,7 +7,9 @@ export const dynamic = "force-dynamic";
 /** ?scope=ui returns only the interface texts (public). Otherwise the full settings (admin). */
 export async function GET(req: Request) {
   const s = await loadSettings();
-  if (new URL(req.url).searchParams.get("scope") === "ui") return NextResponse.json({ ui: s.ui });
+  const scope = new URL(req.url).searchParams.get("scope");
+  if (scope === "ui") return NextResponse.json({ ui: s.ui });
+  if (scope === "phaseA") return NextResponse.json({ phaseA: s.phaseA });
   if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });
   return NextResponse.json(s);
 }

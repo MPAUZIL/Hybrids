@@ -46,6 +46,37 @@ export interface Settings {
     transcriptItemTemplate: string;
     noAnswerText: string;
   };
+  phaseA: {
+    consentText: string;
+    acceptButton: string;
+    declineButton: string;
+    declinedNotice: string;
+    nameQuestion: string;
+    identityQuestion: string;
+    objectIntro: string;
+    uploadText: string;
+    galleryText: string;
+    searchText: string;
+    searchPlaceholder: string;
+    confirmText: string;
+    confirmButton: string;
+    analysisQuestions: [string, string, string, string, string, string];
+    featuresLoading: string;
+    featuresText: string;
+    moveButton: string;
+    moveConfirm: string;
+    finalText: string;
+    partnerFallback: string;
+    exportButton: string;
+  };
+  features: {
+    model: string;
+    effort: Effort;
+    /** First analysis: image + object name + answers → table. */
+    system: string;
+    /** Corrections from the chat. */
+    correctionSystem: string;
+  };
   image: {
     model: string;
     /** Placeholders: {image_prompt} {title} {concept} */
@@ -99,6 +130,57 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     userTemplate: "Conversation:\n\n{transcript}",
     transcriptItemTemplate: "Q{n} (to {to}): {question}\n{answers}",
     noAnswerText: "(no answer)",
+  },
+  phaseA: {
+    consentText:
+      "Hello, and welcome. We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life. We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Shall we begin?",
+    acceptButton: "Yes, let's begin",
+    declineButton: "No, thank you",
+    declinedNotice: "No problem. Nothing was saved. You can start again whenever you like.",
+    nameQuestion: "What is your first and last names?",
+    identityQuestion: "Please define your cultural identity (for example: nationality, place of birth, religion, other)?",
+    objectIntro:
+      "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Please share an image of it—you can upload a photo you already have, browse our object gallery, or search for one on the web.",
+    uploadText: "Upload your own picture file by dragging it, or copy and paste it, into the box.",
+    galleryText: "Choose an image from this gallery of objects that best reflects your cultural identity.",
+    searchText: "Search the web for an image of your object.",
+    searchPlaceholder: "e.g. tea glass, prayer beads, drum…",
+    confirmText: "Confirm your choice by naming your object.",
+    confirmButton: "Confirm",
+    analysisQuestions: [
+      "Who uses this object?",
+      "When is it used? (time of day, time of year, or how often)",
+      "Where is it used?",
+      "How is it used?",
+      "What does this object say about your identity?",
+      "Why is it meaningful to you?",
+    ],
+    featuresLoading: "Looking closely at your object…",
+    featuresText:
+      "Are these the object’s features? You may correct or add more features. When you are satisfied with the result, please tell me to move to the next stage.",
+    moveButton: "Move to next stage",
+    moveConfirm: "Shall we move to the next stage?",
+    finalText:
+      "You are invited to join {partner}, your creative partner. As soon as both of you are available, please watch the shared projection together, while continuing to contribute from your phone.",
+    partnerFallback: "your partner",
+    exportButton: "Export Project (ZIP / XLSX)",
+  },
+  features: {
+    model: "claude-opus-5-5",
+    effort: "medium",
+    system: `You look at a photo of an object that a workshop participant chose to represent their cultural identity, and list its physical features for a simple visual table.
+Return four lists:
+- parts: the object's main physical parts (2–6), e.g. "handle", "lid", "fringe".
+- materials: what it is made of (1–5), e.g. "brass", "wool", "glass".
+- colours: its main colours (2–6), each with a hex code sampled from the photo.
+- textures: surface textures (1–4), e.g. "embroidered", "smooth", "woven".
+Labels are very short: one or two words, lowercase, in English unless the participant wrote in another language.
+For parts, materials and textures give a box around a region of the photo that clearly shows that feature, in 0–1000 coordinates of the image (x0, y0 = top-left; x1, y1 = bottom-right). Make each box tight but at least 80 units wide and high.
+Use the object's name and the participant's answers only to understand what the object is; describe what is physically visible.`,
+    correctionSystem: `You maintain a table of an object's physical features (parts, materials, colours, textures) together with a workshop participant.
+You receive the photo, the current table as JSON, and the participant's latest message. Apply exactly what they ask: rename, remove, add, or change features. Keep everything they did not mention unchanged, including boxes. For a new part, material or texture, give a box in 0–1000 image coordinates around where it is visible (or the whole object if it is not visible). For a new colour give a fitting hex code.
+Set move_on to true only if the participant is asking to finish or move to the next stage.
+reply: one short, friendly sentence to the participant about what you changed (or asking what they mean if the message is unclear). Reply in the participant's language.`,
   },
   image: {
     model: "", // empty = GEMINI_IMAGE_MODEL from .env.local, else gemini-2.5-flash-image

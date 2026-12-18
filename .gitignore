@@ -5,3 +5,7 @@ out/
 .env
 next-env.d.ts
 *.tsbuildinfo
+
+# Phase A participant data and exports (personal data, do not commit)
+data/
+exports/
