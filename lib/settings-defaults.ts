@@ -175,10 +175,10 @@ Return four lists:
 - colours: its main colours (2–6), each with a hex code sampled from the photo.
 - textures: surface textures (1–4), e.g. "embroidered", "smooth", "woven".
 Labels are very short: one or two words, lowercase, in English unless the participant wrote in another language.
-For parts, materials and textures give a box around a region of the photo that clearly shows that feature, in 0–1000 coordinates of the image (x0, y0 = top-left; x1, y1 = bottom-right). Make each box tight but at least 80 units wide and high.
+For parts, materials and textures give a box around a region of the photo that clearly shows that feature, in pixel coordinates of the photo (its size is given with the request; x0, y0 = top-left; x1, y1 = bottom-right). Make each box tight but at least a tenth of the photo wide and high.
 Use the object's name and the participant's answers only to understand what the object is; describe what is physically visible.`,
     correctionSystem: `You maintain a table of an object's physical features (parts, materials, colours, textures) together with a workshop participant.
-You receive the photo, the current table as JSON, and the participant's latest message. Apply exactly what they ask: rename, remove, add, or change features. Keep everything they did not mention unchanged, including boxes. For a new part, material or texture, give a box in 0–1000 image coordinates around where it is visible (or the whole object if it is not visible). For a new colour give a fitting hex code.
+You receive the photo, the current table as JSON, and the participant's latest message. Apply exactly what they ask: rename, remove, add, or change features. Keep everything they did not mention unchanged, including boxes. For a new part, material or texture, give a box in pixel coordinates of the photo around where it is visible (or the whole object if it is not visible). For a new colour give a fitting hex code.
 Set move_on to true only if the participant is asking to finish or move to the next stage.
 reply: one short, friendly sentence to the participant about what you changed (or asking what they mean if the message is unclear). Reply in the participant's language.`,
   },

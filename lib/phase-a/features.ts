@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import sharp from "sharp";
 import { askClaude } from "../claude";
 import type { Settings } from "../settings-defaults";
 import { normalizeHex } from "./images";
@@ -57,12 +58,31 @@ interface TableOut {
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 40);
 
-function fromOut(t: TableOut): PhysicalFeatures {
+/** Claude works in pixels of the photo it sees; we store boxes as 0–1000 of width/height so they don't depend on image size. */
+interface Size {
+  w: number;
+  h: number;
+}
+const toPermille = (v: number, side: number) => Math.round(Math.min(1000, Math.max(0, (v / side) * 1000)));
+const toPixels = (v: number, side: number) => Math.round((v / 1000) * side);
+
+async function sizeOf(jpeg: Buffer): Promise<Size> {
+  const m = await sharp(jpeg).metadata();
+  return { w: m.width ?? 1000, h: m.height ?? 1000 };
+}
+
+const sizeNote = (s: Size) =>
+  `The photo is ${s.w} × ${s.h} pixels. Give every box in pixels of this photo: 0 ≤ x0 < x1 ≤ ${s.w}, 0 ≤ y0 < y1 ≤ ${s.h}.`;
+
+function fromOut(t: TableOut, s: Size): PhysicalFeatures {
   const boxes = (list: BoxedOut[]) =>
     list
       .filter((f) => clean(f.label))
       .slice(0, 8)
-      .map((f) => ({ label: clean(f.label), box: [f.x0, f.y0, f.x1, f.y1] as Box }));
+      .map((f) => ({
+        label: clean(f.label),
+        box: [toPermille(f.x0, s.w), toPermille(f.y0, s.h), toPermille(f.x1, s.w), toPermille(f.y1, s.h)] as Box,
+      }));
   return {
     parts: boxes(t.parts),
     materials: boxes(t.materials),
@@ -75,11 +95,11 @@ function fromOut(t: TableOut): PhysicalFeatures {
 }
 
 /** The table as Claude sees it in a correction request (no thumbnail URLs). */
-function toOut(f: PhysicalFeatures): TableOut {
+function toOut(f: PhysicalFeatures, s: Size): TableOut {
   const boxes = (cat: "parts" | "materials" | "textures") =>
     f[cat].map((x) => {
       const [x0, y0, x1, y1] = x.box ?? [0, 0, 1000, 1000];
-      return { label: x.label, x0, y0, x1, y1 };
+      return { label: x.label, x0: toPixels(x0, s.w), y0: toPixels(y0, s.h), x1: toPixels(x1, s.w), y1: toPixels(y1, s.h) };
     });
   return {
     parts: boxes("parts"),
@@ -96,6 +116,7 @@ const imageBlock = (jpeg: Buffer): Anthropic.ContentBlockParam => ({
 
 /** First pass (step 16). Only the photo, the object's name and the six answers are sent — not the participant's name or identity. */
 export async function analyseFeatures(cfg: Settings["features"], p: Participant, jpeg: Buffer, questions: string[]) {
+  const size = await sizeOf(jpeg);
   const answers = ANALYSIS_KEYS.map((k, i) => `${questions[i]}\n${p.object.analysis[k] || "(no answer)"}`).join("\n\n");
   const out = await askClaude<TableOut>({
     model: cfg.model,
@@ -104,14 +125,15 @@ export async function analyseFeatures(cfg: Settings["features"], p: Participant,
     schema: TABLE_SCHEMA,
     content: [
       imageBlock(jpeg),
-      { type: "text", text: `Object name: ${p.object.name}\n\nThe participant's answers about it:\n\n${answers}` },
+      { type: "text", text: `${sizeNote(size)}\n\nObject name: ${p.object.name}\n\nThe participant's answers about it:\n\n${answers}` },
     ],
   });
-  return fromOut(out);
+  return fromOut(out, size);
 }
 
 /** A correction from the chat (step 17). */
 export async function correctFeatures(cfg: Settings["features"], p: Participant, jpeg: Buffer, message: string) {
+  const size = await sizeOf(jpeg);
   const out = await askClaude<{ features: TableOut; reply: string; move_on: boolean }>({
     model: cfg.model,
     effort: cfg.effort,
@@ -121,11 +143,11 @@ export async function correctFeatures(cfg: Settings["features"], p: Participant,
       imageBlock(jpeg),
       {
         type: "text",
-        text: `Object name: ${p.object.name}\n\nCurrent table:\n${JSON.stringify(toOut(p.object.physicalFeatures), null, 1)}\n\nParticipant's message:\n${message}`,
+        text: `${sizeNote(size)}\n\nObject name: ${p.object.name}\n\nCurrent table (boxes in pixels):\n${JSON.stringify(toOut(p.object.physicalFeatures, size), null, 1)}\n\nParticipant's message:\n${message}`,
       },
     ],
   });
-  return { features: fromOut(out.features), reply: out.reply.trim(), moveOn: out.move_on };
+  return { features: fromOut(out.features, size), reply: out.reply.trim(), moveOn: out.move_on };
 }
 
 export const featureCount = (f: PhysicalFeatures) => FEATURE_CATEGORIES.reduce((n, c) => n + f[c].length, 0);

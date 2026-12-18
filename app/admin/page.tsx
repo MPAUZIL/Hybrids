@@ -78,7 +78,7 @@ const SECTIONS: SectionDef[] = [
     fields: [
       { path: "features.model", label: "Claude model", kind: "claudeModel" },
       { path: "features.effort", label: "Effort", kind: "effort" },
-      { path: "features.system", label: "System prompt: building the table", kind: "code", rows: 16, help: "Claude returns parts, materials and textures with a crop box (0–1000) each, and colours with a hex code. The crops become the table pictures." },
+      { path: "features.system", label: "System prompt: building the table", kind: "code", rows: 16, help: "Claude returns parts, materials and textures with a crop box (in pixels of the photo) each, and colours with a hex code. The crops become the table pictures." },
       { path: "features.correctionSystem", label: "System prompt: corrections", kind: "code", rows: 12, help: "Claude returns the whole updated table, a short reply, and move_on (true when the participant asks to finish)." },
     ],
   },
