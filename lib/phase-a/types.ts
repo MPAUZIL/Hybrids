@@ -1,8 +1,8 @@
 /** Phase A data model. Safe to import from client and server. */
 
-export type Stage = "consent" | "name" | "identity" | "object" | "analysis" | "features" | "done";
+export type Stage = "consent" | "name" | "identity" | "object" | "story" | "analysis" | "features" | "done";
 
-export const STAGE_ORDER: Stage[] = ["consent", "name", "identity", "object", "analysis", "features", "done"];
+export const STAGE_ORDER: Stage[] = ["consent", "name", "identity", "object", "story", "analysis", "features", "done"];
 
 /** Spec step number shown in the admin progress view for each stage. */
 export const STAGE_STEP: Record<Stage, string> = {
@@ -10,11 +10,16 @@ export const STAGE_STEP: Record<Stage, string> = {
   name: "2",
   identity: "3",
   object: "4–9",
-  analysis: "10–15",
+  story: "10",
+  analysis: "15",
   features: "16–17",
   done: "18",
 };
 
+/**
+ * Answer fields. New participants fill only personalMeaning (step 15); the story (step 10) replaced
+ * steps 10–14. The other keys stay so projects saved before that change still export.
+ */
 export const ANALYSIS_KEYS = [
   "whoUsesIt",
   "whenUsed",
@@ -30,11 +35,13 @@ export type Box = [number, number, number, number];
 
 export interface Feature {
   label: string;
-  /** Parts, materials, textures: where to crop the thumbnail from. */
+  /** Where the label's arrow points on the studio picture, in 0–1000 of its width/height: [x, y]. */
+  point?: [number, number];
+  /** Older projects: crop box for the table thumbnail. */
   box?: Box;
   /** Colours: the swatch. */
   hex?: string;
-  /** Served URL of the saved thumbnail (crop or swatch). */
+  /** Older projects: served URL of the saved thumbnail. */
   thumbnailUrl?: string;
 }
 
@@ -74,6 +81,12 @@ export interface Participant {
     imageCredit: ImageCredit | null;
     /** Original gallery file name when chosen from the gallery. */
     galleryFile: string;
+    /** When the participant confirmed the upload rights statement (uploads only; ISO time). */
+    uploadRightsConfirmedAt?: string;
+    /** Step 16a: the studio picture Gemini made (or the participant's own photo if that failed). */
+    rendering?: { file: string; url: string; source: "gemini" | "original"; note?: string; w: number; h: number; /** Colour of the picture's edges, used for the label margins. */ bg?: string };
+    /** Step 10: the example Claude drafted, and the story the participant sent after changing it. */
+    story?: { draft: string; text: string };
     analysis: Record<AnalysisKey, string>;
     physicalFeatures: PhysicalFeatures;
   };
@@ -105,6 +118,8 @@ export function emptyParticipant(id: 1 | 2): Participant {
       imageFile: "",
       imageCredit: null,
       galleryFile: "",
+      uploadRightsConfirmedAt: "",
+      story: { draft: "", text: "" },
       analysis: { whoUsesIt: "", whenUsed: "", whereUsed: "", howUsed: "", identityMeaning: "", personalMeaning: "" },
       physicalFeatures: emptyFeatures(),
     },
@@ -114,8 +129,22 @@ export function emptyParticipant(id: 1 | 2): Participant {
   };
 }
 
-/** Index of the next unanswered analysis question (6 = all answered). */
-export const nextAnalysisIndex = (p: Participant) => ANALYSIS_KEYS.findIndex((k) => !p.object.analysis[k].trim());
+/** The questions behind the old answer fields (projects saved before the story replaced steps 10–14). */
+export const LEGACY_QUESTIONS: Record<AnalysisKey, string> = {
+  whoUsesIt: "Who uses this object?",
+  whenUsed: "When is it used? (time of day, time of year, or how often)",
+  whereUsed: "Where is it used?",
+  howUsed: "How is it used?",
+  identityMeaning: "What does this object say about your identity?",
+  personalMeaning: "Why is it meaningful to you?",
+};
+
+/** Sentences in a short text (for the "up to three sentences" hint). */
+export const countSentences = (text: string) =>
+  text
+    .split(/(?<=[.!?…؟。])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => /[\p{L}\p{N}]/u.test(s)).length;
 
 /** What the participant page receives. */
 export interface SessionView {

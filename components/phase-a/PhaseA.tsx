@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, fill, type Settings } from "@/lib/settings-defaults";
-import type { SessionView } from "@/lib/phase-a/types";
+import { buildAnnotationSvg, labelsReady } from "@/lib/phase-a/annotate";
+import { countSentences, type SessionView } from "@/lib/phase-a/types";
 import { call } from "./api";
 import { ChatInput, ChatLog } from "./Chat";
-import FeaturesTable from "./FeaturesTable";
 import ObjectPicker from "./ObjectPicker";
 
 type T = Settings["phaseA"];
@@ -104,6 +104,8 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
         </main>
       )}
 
+      {me.stage === "story" && <StoryStage t={t} view={view} project={project} p={p} onView={setView} act={act} />}
+
       {me.stage === "analysis" && (
         <main className="pa-chatpage">
           <ObjectCard view={view} />
@@ -132,27 +134,135 @@ function ObjectCard({ view }: { view: SessionView }) {
   );
 }
 
-/** Steps 16–17: the live table, a chat for corrections, and the move-on button. */
+/** Step 10: Claude's example story in an editable box; the participant changes it to tell their own memory. */
+function StoryStage({
+  t,
+  view,
+  project,
+  p,
+  onView,
+  act,
+}: {
+  t: T;
+  view: SessionView;
+  project: number;
+  p: 1 | 2;
+  onView: (v: SessionView) => void;
+  act: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const draft = view.participant.object.story?.draft || "";
+  const [text, setText] = useState(draft);
+  const [loading, setLoading] = useState(!draft);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const started = useRef(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const v = await call<SessionView>("/api/phase-a/story", { project, p });
+      onView(v);
+      setText(v.participant.object.story?.draft || "");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [project, p, onView]);
+
+  useEffect(() => {
+    if (!draft && !started.current) {
+      started.current = true;
+      load();
+    }
+  }, [draft, load]);
+
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  const unchanged = norm(text) === norm(draft);
+  const sentences = countSentences(text);
+
+  const send = async () => {
+    setSending(true);
+    await act({ action: "story", text });
+    setSending(false);
+  };
+
+  return (
+    <main className="pa-chatpage pa-story">
+      <ObjectCard view={view} />
+      <p className="pa-story-q">{t.storyQuestion}</p>
+      {loading ? (
+        <div className="loading">
+          <div className="spinner" />
+          <div>{t.storyLoading}</div>
+        </div>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <textarea dir="auto" rows={6} value={text} onChange={(e) => setText(e.target.value)} disabled={!draft} />
+          <div className="pa-story-foot">
+            <small className={sentences > 3 ? "warn" : ""}>
+              {sentences} / 3 sentences{sentences > 3 ? ` · ${t.storyTooLong}` : ""}
+              {draft && unchanged && text.trim() ? ` · ${t.storyUnchanged}` : ""}
+            </small>
+            <button className="primary" type="submit" disabled={!draft || unchanged || !text.trim() || sending}>
+              {sending ? "…" : t.storySendButton}
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <div className="error">
+          {error}
+          <button className="ghost" style={{ marginLeft: 12 }} onClick={load}>
+            Try again
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
+
+/** Steps 16–17: the studio picture with labelled arrows, a chat for corrections, and the move-on button. */
 function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionView; project: number; p: 1 | 2; onView: (v: SessionView) => void }) {
-  const f = view.participant.object.physicalFeatures;
-  const ready = f.parts.length + f.materials.length + f.colours.length + f.textures.length > 0;
-  const [building, setBuilding] = useState(!ready);
+  const o = view.participant.object;
+  const f = o.physicalFeatures;
+  const rendering = o.rendering;
+  const ready = !!rendering && labelsReady(f);
+  const [phase, setPhase] = useState<"" | "render" | "label">("");
   const [pending, setPending] = useState("");
   const [askMove, setAskMove] = useState(false);
   const [error, setError] = useState("");
   const started = useRef(false);
 
-  const build = useCallback(async () => {
-    setBuilding(true);
-    setError("");
-    try {
-      onView(await call("/api/phase-a/features", { project, p }));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBuilding(false);
-    }
-  }, [project, p, onView]);
+  // 16a then 16b, each only if not done yet (a reload continues where it stopped).
+  const build = useCallback(
+    async (again = false) => {
+      setError("");
+      try {
+        let v = view;
+        if (again || !v.participant.object.rendering) {
+          setPhase("render");
+          v = await call<SessionView>("/api/phase-a/features", { project, p, phase: "render", again });
+          onView(v);
+        }
+        if (!labelsReady(v.participant.object.physicalFeatures)) {
+          setPhase("label");
+          onView(await call("/api/phase-a/features", { project, p, phase: "label" }));
+        }
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setPhase("");
+      }
+    },
+    [view, project, p, onView],
+  );
 
   useEffect(() => {
     if (!ready && !started.current) {
@@ -160,6 +270,11 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
       build();
     }
   }, [ready, build]);
+
+  const svg = useMemo(
+    () => (rendering ? buildAnnotationSvg(f, { href: rendering.url, width: rendering.w, height: rendering.h, background: rendering.bg }) : ""),
+    [f, rendering],
+  );
 
   const send = async (message: string) => {
     setPending(message);
@@ -186,27 +301,53 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
     }
   };
 
+  const busy = !!phase || !!pending;
+
   return (
     <main className="pa-features">
       <div className="pa-features-top">
-        <ObjectCard view={view} />
-        {building && !ready ? (
-          <div className="loading">
-            <div className="spinner" />
-            <div>{t.featuresLoading}</div>
+        {rendering ? (
+          <div className={`pa-annotated ${phase || pending ? "updating" : ""}`}>
+            {ready ? (
+              <div className="pa-annotated-svg" dangerouslySetInnerHTML={{ __html: svg }} />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={rendering.url} alt={o.name} />
+            )}
+            {phase === "label" && (
+              <div className="pa-annotated-msg">
+                <div className="spinner small" />
+                <span>{t.featuresLoading}</span>
+              </div>
+            )}
           </div>
         ) : (
-          <FeaturesTable features={f} updating={!!pending} />
+          <div className="loading">
+            <div className="spinner" />
+            <div>{phase === "render" || !error ? t.renderingLoading : ""}</div>
+          </div>
+        )}
+        {rendering?.source === "original" && <small className="pa-note">{t.renderFallbackNote}</small>}
+        {phase === "render" && rendering && (
+          <div className="loading">
+            <div className="spinner small" />
+            <div>{t.renderingLoading}</div>
+          </div>
         )}
         {error && (
           <div className="error">
             {error}
             {!ready && (
-              <button className="ghost" style={{ marginLeft: 12 }} onClick={build}>
+              <button className="ghost" style={{ marginLeft: 12 }} onClick={() => build()}>
                 Try again
               </button>
             )}
           </div>
+        )}
+        {ready && (
+          <button className="link pa-rerender" onClick={() => build(true)} disabled={busy}>
+            ↻ {t.rerenderButton}
+          </button>
         )}
       </div>
 
@@ -223,7 +364,7 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
             <>
               <ChatInput onSend={send} placeholder="Correct or add a feature…" />
               <div className="pa-move">
-                <button className="primary" onClick={finish} disabled={!!pending}>
+                <button className="primary" onClick={finish} disabled={busy}>
                   {t.moveButton}
                 </button>
               </div>

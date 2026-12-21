@@ -55,19 +55,48 @@ export interface Settings {
     identityQuestion: string;
     objectIntro: string;
     uploadText: string;
+    uploadRightsText: string;
+    uploadRightsCheckbox: string;
+    noPhotoButton: string;
+    backToUploadButton: string;
     galleryText: string;
     searchText: string;
     searchPlaceholder: string;
     confirmText: string;
     confirmButton: string;
-    analysisQuestions: [string, string, string, string, string, string];
+    /** Step 10: asks for a short story; an example drafted by Claude is shown for the participant to edit. */
+    storyQuestion: string;
+    storyLoading: string;
+    storySendButton: string;
+    storyUnchanged: string;
+    storyTooLong: string;
+    /** Step 15 (steps 11–14 were removed). */
+    meaningQuestion: string;
+    /** Step 16a: while Gemini creates the studio picture. */
+    renderingLoading: string;
+    /** Step 16b: while Claude labels the features. */
     featuresLoading: string;
+    rerenderButton: string;
+    renderFallbackNote: string;
     featuresText: string;
     moveButton: string;
     moveConfirm: string;
     finalText: string;
     partnerFallback: string;
     exportButton: string;
+  };
+  story: {
+    model: string;
+    effort: Effort;
+    /** Drafts the example story (step 10) from the photo, the object name and the participant's cultural identity. */
+    system: string;
+  };
+  /** Step 16a: Gemini turns the participant's photo into a studio picture on black. */
+  rendering: {
+    model: string;
+    /** Placeholder: {object_name} */
+    prompt: string;
+    aspectRatio: string;
   };
   features: {
     model: string;
@@ -133,29 +162,36 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
   },
   phaseA: {
     consentText:
-      "Hello, and welcome. We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life. We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Shall we begin?",
+      "Hello, and welcome. We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life. We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to suggest a short story, create a studio picture of your object and describe its features; your name is never sent to them. Shall we begin?",
     acceptButton: "Yes, let's begin",
     declineButton: "No, thank you",
     declinedNotice: "No problem. Nothing was saved. You can start again whenever you like.",
     nameQuestion: "What is your first and last names?",
     identityQuestion: "Please define your cultural identity (for example: nationality, place of birth, religion, other)?",
     objectIntro:
-      "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Please share an image of it—you can upload a photo you already have, browse our object gallery, or search for one on the web.",
+      "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Please upload a photo of the object. If you don't have a photo, you may browse our object gallery, or search for one on the web.",
     uploadText: "Upload your own picture file by dragging it, or copy and paste it, into the box.",
+    uploadRightsText:
+      "By uploading a photo, I confirm that I took it myself or otherwise have the right to share it (for example, it is in the public domain or under an open licence), and that it does not infringe anyone else's copyright or privacy. I allow the research team to store and use this photo for the purposes of this study, including processing it with AI services (such as Anthropic Claude and Google Gemini, for example to create a studio picture of the object and describe its features), and using it and the AI-generated pictures in research publications and presentations.",
+    uploadRightsCheckbox: "I confirm the statement above",
+    noPhotoButton: "I don't have a photo of my own",
+    backToUploadButton: "Back to uploading my own photo",
     galleryText: "Choose an image from this gallery of objects that best reflects your cultural identity.",
     searchText: "Search the web for an image of your object.",
     searchPlaceholder: "e.g. tea glass, prayer beads, drum…",
     confirmText: "Confirm your choice by naming your object.",
     confirmButton: "Confirm",
-    analysisQuestions: [
-      "Who uses this object?",
-      "When is it used? (time of day, time of year, or how often)",
-      "Where is it used?",
-      "How is it used?",
-      "What does this object say about your identity?",
-      "Why is it meaningful to you?",
-    ],
-    featuresLoading: "Looking closely at your object…",
+    storyQuestion:
+      "Tell us a short story, up to three sentences, about a time this object is used: who uses it, where, and when. Here is an example to start from. Please change it so it tells your own memory.",
+    storyLoading: "Writing an example story for you to change…",
+    storySendButton: "Send my story",
+    storyUnchanged: "Please change the example so it tells your own memory.",
+    storyTooLong: "Try to keep it to three sentences.",
+    meaningQuestion: "Why is it meaningful to you?",
+    renderingLoading: "Creating a studio picture of your object…",
+    featuresLoading: "Finding its colours, materials, textures and parts…",
+    rerenderButton: "Create the picture again",
+    renderFallbackNote: "The studio picture couldn’t be created, so your own photo is shown.",
     featuresText:
       "Are these the object’s features? You may correct or add more features. When you are satisfied with the result, please tell me to move to the next stage.",
     moveButton: "Move to next stage",
@@ -165,20 +201,41 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     partnerFallback: "your partner",
     exportButton: "Export Project (ZIP / XLSX)",
   },
+  story: {
+    model: "claude-opus-5-5",
+    effort: "low",
+    system: `You help a workshop participant tell a short story about an object that carries part of their cultural identity.
+You receive a photo of the object, its name, and the cultural identity the participant described.
+Write an example story of at most three short sentences about one moment when this object is used: who uses it, where, and when. Make it fit the participant's cultural background and the object's real use in that culture, concrete and warm, in plain everyday words.
+The participant will change it to match their own memory, so keep it simple and typical rather than specific to invented people: say "my grandmother" or "my family", not names.
+Write in English, unless the cultural identity was written in another language; then write in that language.
+Return only the story.`,
+  },
+  rendering: {
+    model: "", // empty = the Image tab's model, else GEMINI_IMAGE_MODEL from .env.local, else gemini-2.5-flash-image
+    prompt: `Task: Studio product/object reconstruction from the uploaded reference image.
+Subject: Isolate the single primary object shown in the reference image and reconstruct it as a crisp, high-resolution, museum-grade studio photograph.
+Background: Solid pure matte black (#000000), completely seamless, no floor grid, no horizon line, no props, no text, no watermarks.
+Framing & Angle: Center the object with generous, consistent padding on all sides. Normalize the viewpoint to a clean three-quarter hero angle (or level orthographic-like elevation if the object is flat), preserving true proportions and silhouette.
+Lighting: Controlled softbox studio lighting with subtle rim highlights to separate dark edges from the pure black background; minimal, soft contact shadow directly beneath the object.
+Fidelity vs. Enhancement: Preserve the exact identity, material class, color palette, markings, and functional parts of the object in the reference. Restore clarity by removing compression artifacts, motion blur, and background spill. Do NOT invent brand logos, readable serial text, or structural parts that contradict the reference.
+The participant calls the object: {object_name}`,
+    aspectRatio: "1:1",
+  },
   features: {
     model: "claude-opus-5-5",
     effort: "medium",
-    system: `You look at a photo of an object that a workshop participant chose to represent their cultural identity, and list its physical features for a simple visual table.
+    system: `You look at a studio picture of an object that a workshop participant chose to represent their cultural identity, and name its physical features for labels that point at the picture.
 Return four lists:
-- parts: the object's main physical parts (2–6), e.g. "handle", "lid", "fringe".
-- materials: what it is made of (1–5), e.g. "brass", "wool", "glass".
-- colours: its main colours (2–6), each with a hex code sampled from the photo.
-- textures: surface textures (1–4), e.g. "embroidered", "smooth", "woven".
-Labels are very short: one or two words, lowercase, in English unless the participant wrote in another language.
-For parts, materials and textures give a box around a region of the photo that clearly shows that feature, in pixel coordinates of the photo (its size is given with the request; x0, y0 = top-left; x1, y1 = bottom-right). Make each box tight but at least a tenth of the photo wide and high.
-Use the object's name and the participant's answers only to understand what the object is; describe what is physically visible.`,
-    correctionSystem: `You maintain a table of an object's physical features (parts, materials, colours, textures) together with a workshop participant.
-You receive the photo, the current table as JSON, and the participant's latest message. Apply exactly what they ask: rename, remove, add, or change features. Keep everything they did not mention unchanged, including boxes. For a new part, material or texture, give a box in pixel coordinates of the photo around where it is visible (or the whole object if it is not visible). For a new colour give a fitting hex code.
+- parts: the object's main physical parts (2–4), e.g. "handle", "lid", "fringe".
+- materials: what it is made of (1–3), e.g. "brass", "wool", "glass".
+- colours: its main colours (2–3), each with a hex code sampled from the picture.
+- textures: surface textures (1–2), e.g. "embroidered", "smooth", "woven".
+At most 12 features in all. Labels are very short: one to three words, lowercase, in English unless the participant wrote in another language.
+For every feature give one point (x, y) in pixel coordinates of the picture (its size is given with the request; 0, 0 = top-left) that lies ON the object, exactly where that feature is clearly visible. Spread the points so they don't sit on top of each other.
+Use the object's name and what the participant told about it only to understand what the object is; describe what is physically visible.`,
+    correctionSystem: `You maintain the labels of an object's physical features (parts, materials, colours, textures) together with a workshop participant. Each label points at one spot of the object's picture.
+You receive the picture, the current labels as JSON, and the participant's latest message. Apply exactly what they ask: rename, remove, add, or change features. Keep everything they did not mention unchanged, including points. For a new feature give a point in pixel coordinates of the picture that lies on the object where it is visible (or the object's centre if it is not visible). For a new colour also give a fitting hex code. Keep at most 12 features in all.
 Set move_on to true only if the participant is asking to finish or move to the next stage.
 reply: one short, friendly sentence to the participant about what you changed (or asking what they mean if the message is unclear). Reply in the participant's language.`,
   },

@@ -208,3 +208,33 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .ppart code{font-size:12px;word-break:break-all;color:var(--muted)}
 .ppart .stage{font-size:12px;color:var(--muted)}
 .ppart .stage b{color:var(--mix)}
+
+/* Steps 5–7: upload is the main option; gallery and web search open only on request */
+.pa-option.main{border:2px solid var(--mix);padding:18px}
+.pa-option.main h3{font-size:20px}
+.pa-option.main .pa-drop{padding:34px 12px;border-color:var(--mix-soft)}
+.pa-rights{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.pa-rights p{font-size:13px;line-height:1.45;margin:0 0 8px;color:var(--ink)}
+.pa-rights label{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px;cursor:pointer}
+.pa-rights input{width:20px;height:20px;accent-color:var(--mix);flex:none}
+.pa-drop.locked{opacity:.45;cursor:not-allowed}
+.pa-nophoto{align-self:flex-start;font-size:14px}
+.pa-alt{display:flex;flex-direction:column;gap:12px}
+.pa-alt .pa-option{box-shadow:none;border:1px solid var(--line)}
+.pa-alt .pa-option h3{font-size:15px;color:var(--ink)}
+.pa-back{align-self:flex-start}
+
+/* Step 10: short story from an editable example */
+.pa-story-q{font-size:17px;line-height:1.5;margin:4px 0 10px}
+.pa-story textarea{width:100%;font:inherit;font-size:16px;line-height:1.5;background:var(--surface);color:var(--ink);border:1px solid var(--mix);border-radius:12px;padding:12px;resize:vertical}
+.pa-story-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap}
+.pa-story-foot small{color:var(--muted)}
+.pa-story-foot small.warn{color:#f5b041}
+
+/* Step 16: studio picture with labelled arrows */
+.pa-annotated{position:relative;background:#000;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.pa-annotated img{display:block;max-width:100%;max-height:70vh;margin:0 auto}
+.pa-annotated-svg svg{display:block;width:100%;height:auto}
+.pa-annotated.updating{opacity:.7}
+.pa-annotated-msg{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:rgba(0,0,0,.75);color:var(--ink);font-size:14px}
+.pa-rerender{margin-top:8px}

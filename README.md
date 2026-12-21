@@ -2,7 +2,7 @@
 
 Two participants from different cultures each bring an identity object, and together imagine hybrid objects.
 
-- `/`: **Phase A** (spec steps 1–18). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), six questions about it, and a features table that Claude builds and the participant corrects in the chat. Ends on a waiting screen for Phase B.
+- `/`: **Phase A** (spec steps 1–18). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), a short story about using it (Claude drafts an example the participant changes), why it matters to them, then a studio picture of the object (Gemini) with labelled arrows to its colours, materials, textures and parts (Claude), which the participant corrects in the chat. Ends on a waiting screen for Phase B.
 - `/admin`: projects (participant links, QR codes, progress, export) and every text and prompt.
 - `/hybrid`: the earlier two-person prototype (questions → Gemini hybrid image).
 
@@ -30,7 +30,7 @@ Open http://localhost:3000/admin, press **+ New project**, and open the two part
 - `data/` and `exports/` hold personal data and are not committed to git.
 - Gallery: put pictures (jpg, png, webp, gif) in `Identity_objects_gallery/`. They appear on the next page load; the file name is the caption (`Chanukah_lamp.jpg` → "Chanukah lamp").
 - Web search uses Openverse (Creative Commons and public domain only), with Wikimedia Commons as fallback. The chosen picture is downloaded with its licence, author and source.
-- Claude receives the object picture, its name and the six answers. It never receives the participant's name or cultural identity.
+- For the example story (step 10) Claude receives the object picture, its name and the participant's cultural identity. For the labels (step 16) it receives the Gemini studio picture, the name, the story and the step-15 answer. Gemini receives the participant's photo and the object name. It never receives the participant's name.
 - Diagram on step 18: replace `public/phase-a/diagram.svg` with the real diagram.
 
 ## Settings page (/admin)

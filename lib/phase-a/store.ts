@@ -38,7 +38,20 @@ function withLock<T>(n: number, fn: () => Promise<T>): Promise<T> {
 async function writeJson(file: string, data: unknown) {
   const tmp = `${file}.${process.pid}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
-  await fs.rename(tmp, file);
+  // On Windows, OneDrive or an antivirus can hold the file for a moment (EPERM / EBUSY / EACCES): retry briefly.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.rename(tmp, file);
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (attempt >= 20 || !["EPERM", "EBUSY", "EACCES"].includes(code ?? "")) {
+        await fs.rm(tmp, { force: true }).catch(() => {});
+        throw e;
+      }
+      await new Promise((r) => setTimeout(r, 50 + attempt * 50));
+    }
+  }
 }
 
 export async function listProjectNumbers(): Promise<number[]> {

@@ -11,9 +11,7 @@ import {
   updateParticipant,
 } from "./store";
 import {
-  ANALYSIS_KEYS,
   emptyParticipant,
-  nextAnalysisIndex,
   type ChatMessage,
   type Participant,
   type Project,
@@ -47,6 +45,7 @@ export type Action =
   | { action: "decline" }
   | { action: "answer"; text: string }
   | { action: "confirmObject"; name: string }
+  | { action: "story"; text: string }
   | { action: "finish" };
 
 export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Project> {
@@ -85,15 +84,10 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
           p.stage = "object";
           say(p, "bot", t.objectIntro);
         } else if (p.stage === "analysis") {
-          const i = nextAnalysisIndex(p);
-          if (i < 0) throw new FlowError("All questions are already answered.");
+          // Step 15: the only question left after the story.
           say(p, "user", text);
-          p.object.analysis[ANALYSIS_KEYS[i]] = text;
-          if (i + 1 < ANALYSIS_KEYS.length) {
-            say(p, "bot", t.analysisQuestions[i + 1]);
-          } else {
-            p.stage = "features";
-          }
+          p.object.analysis.personalMeaning = text;
+          p.stage = "features";
         } else {
           throw new FlowError("This step doesn't take a typed answer.");
         }
@@ -115,8 +109,23 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         p.object.name = name;
         say(p, "bot", t.confirmText);
         say(p, "user", name);
+        p.stage = "story";
+        say(p, "bot", t.storyQuestion);
+        return;
+      }
+
+      case "story": {
+        // Step 10: the participant must change Claude's example so it tells their own memory.
+        expect("story");
+        const text = required(a.text);
+        const story = (p.object.story ??= { draft: "", text: "" });
+        if (!story.draft) throw new FlowError("The example story isn't ready yet.");
+        const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+        if (norm(text) === norm(story.draft)) throw new FlowError(t.storyUnchanged);
+        story.text = text;
+        say(p, "user", text);
         p.stage = "analysis";
-        say(p, "bot", t.analysisQuestions[0]);
+        say(p, "bot", t.meaningQuestion);
         return;
       }
 
