@@ -76,7 +76,6 @@ const SECTIONS: SectionDef[] = [
       { path: "phaseA.moveConfirm", label: "Step 13: asked when the participant writes that they want to move on", kind: "text" },
       { path: "phaseA.finalText", label: "Step 14: final text", kind: "textarea", rows: 3, help: "{partner} = the partner’s name" },
       { path: "phaseA.partnerFallback", label: "Step 14: used while the partner’s name is unknown", kind: "text" },
-      { path: "phaseA.exportButton", label: "Step 14: export button", kind: "text" },
     ],
   },
   {

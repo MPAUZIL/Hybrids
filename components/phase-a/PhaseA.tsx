@@ -116,7 +116,7 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
 
       {me.stage === "features" && <FeaturesStage t={t} view={view} project={project} p={p} onView={setView} />}
 
-      {me.stage === "done" && <DoneScreen t={t} view={view} project={project} reload={load} />}
+      {me.stage === "done" && <DoneScreen t={t} view={view} reload={load} />}
 
       {error && <div className="error pa-error">{error}</div>}
     </div>
@@ -377,52 +377,19 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
   );
 }
 
-/** Step 14: invitation to join the partner, diagram placeholder, export. */
-function DoneScreen({ t, view, project, reload }: { t: T; view: SessionView; project: number; reload: () => void }) {
-  const [exporting, setExporting] = useState(false);
-  const [msg, setMsg] = useState("");
-
+/** Step 14: the phone part is over; invitation to meet the partner at the shared screen and keyboard. Export is on the admin page only. */
+function DoneScreen({ t, view, reload }: { t: T; view: SessionView; reload: () => void }) {
   // Keep the partner's name current.
   useEffect(() => {
     const id = setInterval(reload, 4000);
     return () => clearInterval(id);
   }, [reload]);
 
-  const exportZip = async () => {
-    setExporting(true);
-    setMsg("");
-    try {
-      let r = await fetch(`/api/phase-a/projects/${project}/export`);
-      if (r.status === 401) {
-        const pw = prompt("Admin password");
-        if (pw === null) return;
-        r = await fetch(`/api/phase-a/projects/${project}/export`, { headers: { "x-admin-password": pw } });
-      }
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Export failed (${r.status})`);
-      const blob = await r.blob();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `project_${project}.zip`;
-      a.click();
-      setMsg(`Downloaded. A copy was also saved to ${r.headers.get("x-saved-to") || "exports/"}.`);
-    } catch (e) {
-      setMsg((e as Error).message);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   return (
     <main className="pa-done">
       <p className="pa-final">{fill(t.finalText, { partner: view.partnerName })}</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="pa-diagram" src="/phase-a/diagram.svg" alt="Diagram placeholder" />
-      <div className="pa-export">
-        <button className="ghost" onClick={exportZip} disabled={exporting}>
-          {exporting ? "Preparing…" : t.exportButton}
-        </button>
-        {msg && <small>{msg}</small>}
-      </div>
     </main>
   );
 }

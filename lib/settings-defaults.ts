@@ -85,7 +85,6 @@ export interface Settings {
     moveConfirm: string;
     finalText: string;
     partnerFallback: string;
-    exportButton: string;
   };
   story: {
     model: string;
@@ -200,9 +199,8 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     moveButton: "Move to next stage",
     moveConfirm: "Shall we move to the next stage?",
     finalText:
-      "You are invited to join {partner}, your creative partner. As soon as both of you are available, please watch the shared projection together, while continuing to contribute from your phone.",
+      "Thank you! This is the end of the part on your phone. You are now invited to meet {partner}, your creative partner. Together you will sit in front of one shared screen and share one keyboard, to continue the journey side by side.",
     partnerFallback: "your partner",
-    exportButton: "Export Project (ZIP / XLSX)",
   },
   story: {
     model: "claude-opus-5-5",

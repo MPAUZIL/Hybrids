@@ -2,7 +2,7 @@
 
 Two participants from different cultures each bring an identity object, and together imagine hybrid objects.
 
-- `/`: **Phase A** (spec steps 1–14). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), a short story about using it (Claude drafts the start of a story with blanks that the participant fills in), why it matters to them, then a studio picture of the object (Gemini) with labelled arrows to its colours, materials, textures and parts (Claude), which the participant corrects in the chat. Ends on a waiting screen for Phase B.
+- `/`: **Phase A** (spec steps 1–14). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), a short story about using it (Claude drafts the start of a story with blanks that the participant fills in), why it matters to them, then a studio picture of the object (Gemini) with labelled arrows to its colours, materials, textures and parts (Claude), which the participant corrects in the chat. Ends by telling them the phone part is over and inviting both to one shared screen and keyboard (Phase B).
 - `/admin`: projects (participant links, QR codes, progress, export) and every text and prompt.
 - `/hybrid`: the earlier two-person prototype (questions → Gemini hybrid image).
 
@@ -26,7 +26,7 @@ Open http://localhost:3000/admin, press **+ New project**, and open the two part
 ## Phase A data
 
 - Every project is saved while it runs in `data/project_N/`: `project.json` (all answers and the chat) and `images/` (the object image, named `<object name>_p<1|2>.jpg`, and the table thumbnails). A participant can reload the page and continue where they stopped. Declining at step 1 deletes that participant's data.
-- **Export Project (ZIP / XLSX)** (admin, or step 14) downloads `project_N.zip` and saves a copy in `exports/`. It contains `participants.xlsx` (with image licence and credit), the object images, `object_analysis_<id>.xlsx`, `physical_features_<id>.xlsx` (labels with their arrow points), `studio_picture_<id>.jpg`, `labelled_picture_<id>.svg` and `.png`, and `project.json`. With `ADMIN_PASSWORD` set, step 14 asks for it.
+- **Export Project (ZIP / XLSX)** (admin page) downloads `project_N.zip` and saves a copy in `exports/`. It contains `participants.xlsx` (with image licence and credit), the object images, `object_analysis_<id>.xlsx`, `physical_features_<id>.xlsx` (labels with their arrow points), `studio_picture_<id>.jpg`, `labelled_picture_<id>.svg` and `.png`, and `project.json`.
 - `data/` and `exports/` hold personal data and are not committed to git.
 - Gallery: put pictures (jpg, png, webp, gif) in `Identity_objects_gallery/`. They appear on the next page load; the file name is the caption (`Chanukah_lamp.jpg` → "Chanukah lamp").
 - Web search uses Openverse (Creative Commons and public domain only), with Wikimedia Commons as fallback. The chosen picture is downloaded with its licence, author and source.
