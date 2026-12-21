@@ -1,4 +1,4 @@
-/** Steps 16b–17: Claude names the object's features on the studio picture, one point per label, and applies corrections. */
+/** Steps 12b–13: Claude names the object's features on the studio picture, one point per label, and applies corrections. */
 import type Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { askClaude } from "../claude";
@@ -96,7 +96,7 @@ const imageBlock = (jpeg: Buffer): Anthropic.ContentBlockParam => ({
   source: { type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") },
 });
 
-/** What the participant told about the object: the story (step 10) and step 15, plus old answers from earlier projects. */
+/** What the participant told about the object: the story (step 10) and step 11, plus old answers from earlier projects. */
 function toldAbout(p: Participant) {
   const parts: string[] = [];
   if (p.object.story?.text) parts.push(`A short story about a time the object is used:\n${p.object.story.text}`);
@@ -104,7 +104,7 @@ function toldAbout(p: Participant) {
   return parts.join("\n\n") || "(nothing)";
 }
 
-/** First pass (step 16b) on the studio picture. Sends the picture, the object's name and what the participant told about it — not their name or identity. */
+/** First pass (step 12b) on the studio picture. Sends the picture, the object's name and what the participant told about it — not their name or identity. */
 export async function analyseFeatures(cfg: Settings["features"], p: Participant, jpeg: Buffer) {
   const size = await sizeOf(jpeg);
   const out = await askClaude<TableOut>({
@@ -120,7 +120,7 @@ export async function analyseFeatures(cfg: Settings["features"], p: Participant,
   return fromOut(out, size);
 }
 
-/** A correction from the chat (step 17). */
+/** A correction from the chat (step 13). */
 export async function correctFeatures(cfg: Settings["features"], p: Participant, jpeg: Buffer, message: string) {
   const size = await sizeOf(jpeg);
   const out = await askClaude<{ features: TableOut; reply: string; move_on: boolean }>({

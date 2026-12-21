@@ -2,7 +2,7 @@ import PhaseA from "@/components/phase-a/PhaseA";
 
 export const metadata = { title: "Mediating Hybrids" };
 
-/** Phase A (steps 1–18). Each participant opens /?project=N&p=1 or /?project=N&p=2 from the admin page. */
+/** Phase A (steps 1–14). Each participant opens /?project=N&p=1 or /?project=N&p=2 from the admin page. */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const q = await searchParams;
   const project = Number(q.project);

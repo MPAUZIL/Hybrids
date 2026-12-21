@@ -1,5 +1,5 @@
 /**
- * Step 16: draws the labelled picture as SVG. Safe to import from client and server.
+ * Step 12: draws the labelled picture as SVG. Safe to import from client and server.
  * The picture sits in the middle of a black canvas; labels stand in the black margins on both sides,
  * each with an arrow to its point on the object. Labels never cover the object.
  */

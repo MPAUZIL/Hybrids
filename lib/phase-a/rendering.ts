@@ -1,4 +1,4 @@
-/** Step 16a: Gemini turns the participant's photo into a studio picture of the object on black. */
+/** Step 12a: Gemini turns the participant's photo into a studio picture of the object on black. */
 import sharp from "sharp";
 import { fill, type Settings } from "../settings-defaults";
 import { imageUrl, writeImage } from "./store";

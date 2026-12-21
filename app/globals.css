@@ -170,11 +170,11 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
   .pa-frame{height:320px}
 }
 
-/* steps 10–15 */
+/* steps 10–11 */
 .pa-objcard{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:12px;padding:8px;position:sticky;top:0;z-index:2}
 .pa-objcard img{width:56px;height:56px;object-fit:cover;border-radius:8px}
 
-/* steps 16–17 */
+/* steps 12–13 */
 .pa-features-top{display:flex;flex-direction:column;gap:12px}
 .pa-table{display:flex;flex-direction:column;gap:2px;background:var(--line);border-radius:14px;overflow:hidden;transition:opacity .2s}
 .pa-table.updating{opacity:.55}
@@ -188,7 +188,7 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .pa-move-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--mix-soft);padding:12px;border-radius:12px}
 .pa-move-ask span{flex:1;min-width:160px}
 
-/* step 18 */
+/* step 14 */
 .pa-done{align-items:center;text-align:center;justify-content:center}
 .pa-final{font-size:19px;line-height:1.55;margin:0}
 .pa-diagram{width:100%;max-width:520px;height:auto}
@@ -226,12 +226,12 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 
 /* Step 10: short story from an editable example */
 .pa-story-q{font-size:17px;line-height:1.5;margin:4px 0 10px}
-.pa-story textarea{width:100%;font:inherit;font-size:16px;line-height:1.5;background:var(--surface);color:var(--ink);border:1px solid var(--mix);border-radius:12px;padding:12px;resize:vertical}
+.pa-story textarea{width:100%;min-height:15em;font:inherit;font-size:16px;line-height:1.9;background:var(--surface);color:var(--ink);border:1px solid var(--mix);border-radius:12px;padding:12px;resize:vertical}
 .pa-story-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap}
 .pa-story-foot small{color:var(--muted)}
 .pa-story-foot small.warn{color:#f5b041}
 
-/* Step 16: studio picture with labelled arrows */
+/* Step 12: studio picture with labelled arrows */
 .pa-annotated{position:relative;background:#000;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
 .pa-annotated img{display:block;max-width:100%;max-height:70vh;margin:0 auto}
 .pa-annotated-svg svg{display:block;width:100%;height:auto}

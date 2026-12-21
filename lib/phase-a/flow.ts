@@ -1,4 +1,4 @@
-/** Server-side state machine for steps 1–18. The participant page only sends actions; the server decides what comes next. */
+/** Server-side state machine for steps 1–14. The participant page only sends actions; the server decides what comes next. */
 import path from "path";
 import { promises as fs } from "fs";
 import { loadSettings } from "../settings-store";
@@ -11,6 +11,7 @@ import {
   updateParticipant,
 } from "./store";
 import {
+  countBlanks,
   emptyParticipant,
   type ChatMessage,
   type Participant,
@@ -84,7 +85,7 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
           p.stage = "object";
           say(p, "bot", t.objectIntro);
         } else if (p.stage === "analysis") {
-          // Step 15: the only question left after the story.
+          // Step 11: the only question left after the story.
           say(p, "user", text);
           p.object.analysis.personalMeaning = text;
           p.stage = "features";
@@ -115,13 +116,14 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
       }
 
       case "story": {
-        // Step 10: the participant must change Claude's example so it tells their own memory.
+        // Step 10: the participant fills in the blanks of Claude's draft (and may change anything else).
         expect("story");
         const text = required(a.text);
         const story = (p.object.story ??= { draft: "", text: "" });
         if (!story.draft) throw new FlowError("The example story isn't ready yet.");
         const norm = (s: string) => s.replace(/\s+/g, " ").trim();
         if (norm(text) === norm(story.draft)) throw new FlowError(t.storyUnchanged);
+        if (countBlanks(text) > 0) throw new FlowError(t.storyBlanksLeft);
         story.text = text;
         say(p, "user", text);
         p.stage = "analysis";

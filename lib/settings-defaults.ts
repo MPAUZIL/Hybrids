@@ -64,17 +64,19 @@ export interface Settings {
     searchPlaceholder: string;
     confirmText: string;
     confirmButton: string;
-    /** Step 10: asks for a short story; an example drafted by Claude is shown for the participant to edit. */
+    /** Step 10: asks for a short story; Claude drafts one with blanks (____) for the participant to fill in. */
     storyQuestion: string;
     storyLoading: string;
     storySendButton: string;
     storyUnchanged: string;
     storyTooLong: string;
-    /** Step 15 (steps 11–14 were removed). */
+    /** Shown while blanks (____) are left; sending waits until they are filled or removed. */
+    storyBlanksLeft: string;
+    /** Step 11. */
     meaningQuestion: string;
-    /** Step 16a: while Gemini creates the studio picture. */
+    /** Step 12a: while Gemini creates the studio picture. */
     renderingLoading: string;
-    /** Step 16b: while Claude labels the features. */
+    /** Step 12b: while Claude labels the features. */
     featuresLoading: string;
     rerenderButton: string;
     renderFallbackNote: string;
@@ -91,7 +93,7 @@ export interface Settings {
     /** Drafts the example story (step 10) from the photo, the object name and the participant's cultural identity. */
     system: string;
   };
-  /** Step 16a: Gemini turns the participant's photo into a studio picture on black. */
+  /** Step 12a: Gemini turns the participant's photo into a studio picture on black. */
   rendering: {
     model: string;
     /** Placeholder: {object_name} */
@@ -182,11 +184,12 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     confirmText: "Confirm your choice by naming your object.",
     confirmButton: "Confirm",
     storyQuestion:
-      "Tell us a short story, up to three sentences, about a time this object is used: who uses it, where, and when. Here is an example to start from. Please change it so it tells your own memory.",
-    storyLoading: "Writing an example story for you to change…",
+      "Here is the start of a short story, up to three sentences, about a time this object is used. Fill in the blanks (____) with your own memory: who uses it, where, and when. You can also change any part of it.",
+    storyLoading: "Preparing the start of a story for you…",
     storySendButton: "Send my story",
-    storyUnchanged: "Please change the example so it tells your own memory.",
+    storyUnchanged: "Please fill in the blanks with your own memory.",
     storyTooLong: "Try to keep it to three sentences.",
+    storyBlanksLeft: "Please fill in every blank (____), or delete the ones you don't need.",
     meaningQuestion: "Why is it meaningful to you?",
     renderingLoading: "Creating a studio picture of your object…",
     featuresLoading: "Finding its colours, materials, textures and parts…",
@@ -206,10 +209,12 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     effort: "low",
     system: `You help a workshop participant tell a short story about an object that carries part of their cultural identity.
 You receive a photo of the object, its name, and the cultural identity the participant described.
-Write an example story of at most three short sentences about one moment when this object is used: who uses it, where, and when. Make it fit the participant's cultural background and the object's real use in that culture, concrete and warm, in plain everyday words.
-The participant will change it to match their own memory, so keep it simple and typical rather than specific to invented people: say "my grandmother" or "my family", not names.
+Write the frame of a story of three sentences about one moment when this object is used, so the participant can write their own memory into it: who uses it, where, when, and what happens.
+Most of the story is left blank. Write exactly three sentences. Each sentence is only its beginning (two to four words) followed by one blank, marked with four underscores: ____. Nothing comes after the blank except the full stop: no endings and no words in the middle.
+The beginnings and endings should open a door to a memory and fit the participant's cultural background and the object's real use in that culture, in plain everyday words. Do not invent names or details that the participant should tell.
+Example of the form (for a tea glass): "Every evening, ____. Around the low table, ____. Even today, ____."
 Write in English, unless the cultural identity was written in another language; then write in that language.
-Return only the story.`,
+Return only the story with its blanks.`,
   },
   rendering: {
     model: "", // empty = the Image tab's model, else GEMINI_IMAGE_MODEL from .env.local, else gemini-2.5-flash-image

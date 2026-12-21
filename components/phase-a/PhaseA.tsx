@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, fill, type Settings } from "@/lib/settings-defaults";
 import { buildAnnotationSvg, labelsReady } from "@/lib/phase-a/annotate";
-import { countSentences, type SessionView } from "@/lib/phase-a/types";
+import { countBlanks, countSentences, type SessionView } from "@/lib/phase-a/types";
 import { call } from "./api";
 import { ChatInput, ChatLog } from "./Chat";
 import ObjectPicker from "./ObjectPicker";
 
 type T = Settings["phaseA"];
 
-/** Steps 1–18 for one participant. All state lives on the server; this page only renders it and sends actions. */
+/** Steps 1–14 for one participant. All state lives on the server; this page only renders it and sends actions. */
 export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
   const [t, setT] = useState<T>(DEFAULT_SETTINGS.phaseA);
   const [view, setView] = useState<SessionView | null>(null);
@@ -134,7 +134,7 @@ function ObjectCard({ view }: { view: SessionView }) {
   );
 }
 
-/** Step 10: Claude's example story in an editable box; the participant changes it to tell their own memory. */
+/** Step 10: Claude's story with blanks (____) in an editable box; the participant fills them in and may change the rest. */
 function StoryStage({
   t,
   view,
@@ -181,6 +181,7 @@ function StoryStage({
   const norm = (s: string) => s.replace(/\s+/g, " ").trim();
   const unchanged = norm(text) === norm(draft);
   const sentences = countSentences(text);
+  const blanks = countBlanks(text);
 
   const send = async () => {
     setSending(true);
@@ -204,13 +205,13 @@ function StoryStage({
             send();
           }}
         >
-          <textarea dir="auto" rows={6} value={text} onChange={(e) => setText(e.target.value)} disabled={!draft} />
+          <textarea dir="auto" rows={10} value={text} onChange={(e) => setText(e.target.value)} disabled={!draft} />
           <div className="pa-story-foot">
             <small className={sentences > 3 ? "warn" : ""}>
               {sentences} / 3 sentences{sentences > 3 ? ` · ${t.storyTooLong}` : ""}
-              {draft && unchanged && text.trim() ? ` · ${t.storyUnchanged}` : ""}
+              {draft && unchanged && text.trim() ? ` · ${t.storyUnchanged}` : blanks > 0 ? ` · ${t.storyBlanksLeft}` : ""}
             </small>
-            <button className="primary" type="submit" disabled={!draft || unchanged || !text.trim() || sending}>
+            <button className="primary" type="submit" disabled={!draft || unchanged || blanks > 0 || !text.trim() || sending}>
               {sending ? "…" : t.storySendButton}
             </button>
           </div>
@@ -228,7 +229,7 @@ function StoryStage({
   );
 }
 
-/** Steps 16–17: the studio picture with labelled arrows, a chat for corrections, and the move-on button. */
+/** Steps 12–13: the studio picture with labelled arrows, a chat for corrections, and the move-on button. */
 function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionView; project: number; p: 1 | 2; onView: (v: SessionView) => void }) {
   const o = view.participant.object;
   const f = o.physicalFeatures;
@@ -376,7 +377,7 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
   );
 }
 
-/** Step 18: invitation to join the partner, diagram placeholder, export. */
+/** Step 14: invitation to join the partner, diagram placeholder, export. */
 function DoneScreen({ t, view, project, reload }: { t: T; view: SessionView; project: number; reload: () => void }) {
   const [exporting, setExporting] = useState(false);
   const [msg, setMsg] = useState("");

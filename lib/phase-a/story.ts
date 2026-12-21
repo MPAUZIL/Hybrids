@@ -1,7 +1,10 @@
-/** Step 10: Claude drafts an example story that the participant then changes to tell their own memory. */
+/** Step 10: Claude drafts the start of a story with blanks (____) that the participant fills in from their own memory. */
 import { askClaude } from "../claude";
 import type { Settings } from "../settings-defaults";
 import type { Participant } from "./types";
+
+/** How a blank looks in the story box. */
+const BLANK = "_".repeat(18);
 
 const STORY_SCHEMA = {
   type: "object",
@@ -25,5 +28,6 @@ export async function draftStory(cfg: Settings["story"], p: Participant, jpeg: B
       },
     ],
   });
-  return out.story.trim().slice(0, 1500);
+  // Every blank becomes one long line, whatever Claude used (___, _____, …), to leave visible room for writing.
+  return out.story.replace(/\s*_{3,}\s*/g, " " + BLANK + " ").replace(/ ([.,;:!?])/g, "$1").trim().slice(0, 1500);
 }

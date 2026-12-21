@@ -7,7 +7,7 @@ import { parseParticipantId, parseProjectNumber, readImage, readProject, updateP
 import { emptyFeatures } from "@/lib/phase-a/types";
 import { loadSettings } from "@/lib/settings-store";
 
-/** Step-16 work already running per participant, so a double click or a reload doesn't start it twice. */
+/** Step-12 work already running per participant, so a double click or a reload doesn't start it twice. */
 const running = new Map<string, Promise<void>>();
 function once(key: string, work: () => Promise<void>) {
   let job = running.get(key);
@@ -22,7 +22,7 @@ export const runtime = "nodejs";
 export const maxDuration = 180;
 
 /**
- * Steps 16–17. The page calls the two parts of step 16 one after the other so it can say what is happening.
+ * Steps 12–13. The page calls the two parts of step 12 one after the other so it can say what is happening.
  * { project, p, phase: "render" }          → 16a: Gemini studio picture (once; `again: true` makes a new one and clears the labels)
  * { project, p, phase: "label" }           → 16b: Claude labels the features on that picture (once)
  * { project, p, message }                  → 17: applies a correction from the chat

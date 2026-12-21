@@ -11,14 +11,14 @@ export const STAGE_STEP: Record<Stage, string> = {
   identity: "3",
   object: "4–9",
   story: "10",
-  analysis: "15",
-  features: "16–17",
-  done: "18",
+  analysis: "11",
+  features: "12–13",
+  done: "14",
 };
 
 /**
- * Answer fields. New participants fill only personalMeaning (step 15); the story (step 10) replaced
- * steps 10–14. The other keys stay so projects saved before that change still export.
+ * Answer fields. New participants fill only personalMeaning (step 11); the story (step 10) replaced
+ * the first five of the six questions. The other keys stay so projects saved before that change still export.
  */
 export const ANALYSIS_KEYS = [
   "whoUsesIt",
@@ -83,9 +83,9 @@ export interface Participant {
     galleryFile: string;
     /** When the participant confirmed the upload rights statement (uploads only; ISO time). */
     uploadRightsConfirmedAt?: string;
-    /** Step 16a: the studio picture Gemini made (or the participant's own photo if that failed). */
+    /** Step 12a: the studio picture Gemini made (or the participant's own photo if that failed). */
     rendering?: { file: string; url: string; source: "gemini" | "original"; note?: string; w: number; h: number; /** Colour of the picture's edges, used for the label margins. */ bg?: string };
-    /** Step 10: the example Claude drafted, and the story the participant sent after changing it. */
+    /** Step 10: the story with blanks Claude drafted, and the story the participant sent after filling it in. */
     story?: { draft: string; text: string };
     analysis: Record<AnalysisKey, string>;
     physicalFeatures: PhysicalFeatures;
@@ -129,7 +129,7 @@ export function emptyParticipant(id: 1 | 2): Participant {
   };
 }
 
-/** The questions behind the old answer fields (projects saved before the story replaced steps 10–14). */
+/** The questions behind the old answer fields (projects saved before the story replaced them). */
 export const LEGACY_QUESTIONS: Record<AnalysisKey, string> = {
   whoUsesIt: "Who uses this object?",
   whenUsed: "When is it used? (time of day, time of year, or how often)",
@@ -138,6 +138,9 @@ export const LEGACY_QUESTIONS: Record<AnalysisKey, string> = {
   identityMeaning: "What does this object say about your identity?",
   personalMeaning: "Why is it meaningful to you?",
 };
+
+/** Blanks (____) still left in a story draft. */
+export const countBlanks = (text: string) => (text.match(/_{3,}/g) || []).length;
 
 /** Sentences in a short text (for the "up to three sentences" hint). */
 export const countSentences = (text: string) =>

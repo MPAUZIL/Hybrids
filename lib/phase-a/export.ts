@@ -91,15 +91,17 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     ];
     const story = p.object.story;
     if (story?.draft || story?.text) {
-      as.addRow({ step: 10, field: "storyDraft", q: "Example story drafted by Claude", a: story.draft });
+      as.addRow({ step: 10, field: "storyDraft", q: "Story with blanks drafted by Claude", a: story.draft });
       as.addRow({ step: 10, field: "story", q: phaseA.storyQuestion, a: story.text });
     }
-    // Old projects have all six answers; new ones only step 15 (personalMeaning).
+    // Old projects have all six answers; new ones only step 11 (personalMeaning).
     ANALYSIS_KEYS.forEach((k, i) => {
       const a = p.object.analysis[k];
       if (k === "personalMeaning" || a?.trim()) {
         const q = k === "personalMeaning" && story ? phaseA.meaningQuestion : LEGACY_QUESTIONS[k];
-        as.addRow({ step: 10 + i, field: k, q, a });
+        // New numbering: the story is step 10 and this question step 11; older projects keep their old step numbers.
+        const step = k === "personalMeaning" && story ? 11 : 10 + i;
+        as.addRow({ step, field: k, q, a });
       }
     });
     as.getColumn("a").alignment = { wrapText: true, vertical: "top" };
@@ -107,7 +109,7 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     styleHeader(as);
     folder.file(`object_analysis_${id}.xlsx`, await toBuffer(awb));
 
-    // Step 16: studio picture, labels as SVG (refers to the picture next to it) and the two merged as PNG.
+    // Step 12: studio picture, labels as SVG (refers to the picture next to it) and the two merged as PNG.
     const rendering = p.object.rendering;
     if (rendering) {
       try {
