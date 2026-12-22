@@ -3,7 +3,7 @@
 Two participants from different cultures each bring an identity object, and together imagine hybrid objects.
 
 - `/`: **Phase A** (spec steps A1–A14). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), a short story about using it (Claude suggests three opening words, one per lined row, that the participant continues), why it matters to them, then a studio picture of the object (Gemini) with labelled arrows to its colours, materials, textures and parts (Claude), which the participant edits directly on the picture (tap a label to change, delete or move it; add new ones; no AI). Ends by telling them the phone part is over and inviting both to one shared screen and keyboard (Phase B).
-- `/phase-b`: **shared screen** (Phase B). Keep it open full screen on the shared computer. It shows the active project: the newest, or the one chosen with "Show on shared screen" on the admin page. While the pair is on their phones it shows both of them live (name, progress, object, story, labelled studio picture — never the cultural identity or the step-A11 answer); when both reach step A14 it switches to Phase B step B1 ("Meet each other's objects": the pair present their objects to each other, then press "Move to next stage" and confirm; start and end times are saved and exported to `phase_b.xlsx`). After B1 a placeholder is shown until the next steps are specified. "Clear shared screen" brings back the waiting screen.
+- `/phase-b`: **shared screen** (Phase B). Keep it open full screen on the shared computer. It shows the active project: the newest, or the one chosen with "Open shared screen" on the admin page. While the pair is on their phones it shows both of them live (name, progress, object, story, labelled studio picture — never the cultural identity or the step-A11 answer); when both reach step A14 it switches to Phase B step B1 ("Meet each other's objects": the pair present their objects to each other, then press "Move to next stage" and confirm; start and end times are saved and exported to `phase_b.xlsx`). After B1 a placeholder is shown until the next steps are specified. "Clear shared screen" brings back the waiting screen.
 - `/admin`: projects (participant links, QR codes, progress, export) and every text and prompt.
 - `/hybrid`: the earlier two-person prototype (questions → Gemini hybrid image).
 
@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000/admin, press **+ New project**, and open the two participant links. "Open both side by side" opens two phone-size windows. To use real phones, pick the Wi-Fi address under "Links use" and scan the QR codes (the phones must be on the same network). Restart the server after changing `.env.local`.
+Open http://localhost:3000/admin, press **+ New project**, and click "Open participant 1" and "Open participant 2" (each opens a phone-size window). "Open shared screen" puts the project on the shared screen and opens it. To use real phones, pick the Wi-Fi address under "Links use" and scan the QR codes (the phones must be on the same network). Restart the server after changing `.env.local`.
 
 ## Phase A data
 

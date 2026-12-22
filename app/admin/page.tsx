@@ -35,7 +35,7 @@ const SECTIONS: SectionDef[] = [
   {
     id: "projects",
     title: "Projects",
-    intro: "Create a project for each pair of participants. Each gets a link (or QR code) to open on their phone; on one computer, open both side by side, or both and the shared screen (Open all three). A new project goes on the shared screen (/phase-b). Data is saved in data/project_N/ and exported to exports/.",
+    intro: "Create a project for each pair of participants. Each gets a link (or QR code) to open on their phone; on one computer, open each participant in a phone-size window and the shared screen with “Open shared screen”. A new project goes on the shared screen (/phase-b). Data is saved in data/project_N/ and exported to exports/.",
     fields: [],
   },
   {
