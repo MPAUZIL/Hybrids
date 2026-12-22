@@ -2,7 +2,8 @@
 
 Two participants from different cultures each bring an identity object, and together imagine hybrid objects.
 
-- `/`: **Phase A** (spec steps 1–18). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), six questions about it, and a features table that Claude builds and the participant corrects in the chat. Ends on a waiting screen for Phase B.
+- `/`: **Phase A** (spec steps A1–A14). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), a short story about using it (Claude suggests three opening words, one per lined row, that the participant continues), why it matters to them, then a studio picture of the object (Gemini) with labelled arrows to its colours, materials, textures and parts (Claude), which the participant edits directly on the picture (tap a label to change, delete or move it; add new ones; no AI). Ends by telling them the phone part is over and inviting both to one shared screen and keyboard (Phase B).
+- `/phase-b`: **shared screen** (Phase B). Keep it open full screen on the shared computer. It shows the active project: the newest, or the one chosen with "Open shared screen" on the admin page. While the pair is on their phones it shows both of them live (name, progress, object, story, labelled studio picture — never the cultural identity or the step-A11 answer); when both reach step A14 it switches to Phase B step B1 ("Meet each other's objects": the pair present their objects to each other, then press "Move to next stage" and confirm; start and end times are saved and exported to `phase_b.xlsx`). After B1 a placeholder is shown until the next steps are specified. "Clear shared screen" brings back the waiting screen.
 - `/admin`: projects (participant links, QR codes, progress, export) and every text and prompt.
 - `/mechanisms`: **hybrid methods** (Phase B, one shared screen for both participants that fits without scrolling). Method 1, Clash, is at `/mechanisms/clash`; the menu on the left lists the other 9 as "coming soon".
 - `/hybrid`: the earlier two-person prototype (questions → Gemini hybrid image).
@@ -22,17 +23,17 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000/admin, press **+ New project**, and open the two participant links. "Open both side by side" opens two phone-size windows. To use real phones, pick the Wi-Fi address under "Links use" and scan the QR codes (the phones must be on the same network). Restart the server after changing `.env.local`.
+Open http://localhost:3000/admin, press **+ New project**, and click "Open participant 1" and "Open participant 2" (each opens a phone-size window). "Open shared screen" puts the project on the shared screen and opens it. To use real phones, pick the Wi-Fi address under "Links use" and scan the QR codes (the phones must be on the same network). Restart the server after changing `.env.local`.
 
 ## Phase A data
 
-- Every project is saved while it runs in `data/project_N/`: `project.json` (all answers and the chat) and `images/` (the object image, named `<object name>_p<1|2>.jpg`, and the table thumbnails). A participant can reload the page and continue where they stopped. Declining at step 1 deletes that participant's data.
-- **Export Project (ZIP / XLSX)** (admin, or step 18) downloads `project_N.zip` and saves a copy in `exports/`. It contains `participants.xlsx` (with image licence and credit), the object images, `object_analysis_<id>.xlsx`, `physical_features_<id>.xlsx` (with thumbnails), a `thumbnails/` folder and `project.json`. With `ADMIN_PASSWORD` set, step 18 asks for it.
+- Every project is saved while it runs in `data/project_N/`: `project.json` (all answers and the chat) and `images/` (the object image, named `<object name>_p<1|2>.jpg`, and the studio picture). A participant can reload the page and continue where they stopped. Declining at step 1 deletes that participant's data.
+- **Export Project (ZIP / XLSX)** (admin page) downloads `project_N.zip` and saves a copy in `exports/`. It contains `participants.xlsx` (with image licence and credit), the object images, `object_analysis_<id>.xlsx`, `physical_features_<id>.xlsx` (labels with their arrow points), `studio_picture_<id>.jpg`, `labelled_picture_<id>.svg` and `.png`, `phase_b.xlsx` (Phase B step times) and `project.json`.
 - `data/` and `exports/` hold personal data and are not committed to git.
 - Gallery: put pictures (jpg, png, webp, gif) in `Identity_objects_gallery/`. They appear on the next page load; the file name is the caption (`Chanukah_lamp.jpg` → "Chanukah lamp").
 - Web search uses Openverse (Creative Commons and public domain only), with Wikimedia Commons as fallback. The chosen picture is downloaded with its licence, author and source.
-- Claude receives the object picture, its name and the six answers. It never receives the participant's name or cultural identity.
-- Diagram on step 18: replace `public/phase-a/diagram.svg` with the real diagram.
+- For the story openings (step A10) Claude receives the object picture, its name and the participant's cultural identity. For the labels (step A12) it receives the Gemini studio picture, the name, the story and the step-A11 answer. Gemini receives the participant's photo and the object name. It never receives the participant's name.
+- Diagram on step 14: replace `public/phase-a/diagram.svg` with the real diagram.
 
 ## Hybrid mechanisms
 
@@ -48,7 +49,7 @@ Open http://localhost:3000/admin, press **+ New project**, and open the two part
 Open http://localhost:3000/admin to control everything without touching code:
 
 - **Projects (Phase A)**: new project, participant links and QR codes, live progress, export
-- **Phase A texts**: every text in steps 1–18
+- **Phase A texts**: every text in steps 1–14
 - **Features table**: Claude model, effort and the two prompts for the features table (build and correct)
 - **Questions** (/hybrid): Claude model, effort, number of questions, system prompt, request message
 - **Hybrid concept**: model, effort, system prompt, request message, how the conversation transcript is written

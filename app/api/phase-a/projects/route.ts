@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/phase-a/http";
 import { createProject, listProjectNumbers, readProject } from "@/lib/phase-a/store";
 import { STAGE_STEP } from "@/lib/phase-a/types";
+import { setActiveProject } from "@/lib/phase-b/screen";
 import { isAdmin } from "@/lib/settings-store";
 
 export const runtime = "nodejs";
@@ -47,6 +48,7 @@ export async function POST(req: Request) {
   if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });
   try {
     const p = await createProject();
+    await setActiveProject(p.serial); // a new project goes on the shared screen (spec, chapter 4)
     return NextResponse.json({ serial: p.serial, projectId: p.projectId });
   } catch (e) {
     return errorResponse(e);

@@ -1,11 +1,13 @@
-/** Builds project_N.zip: participants.xlsx, the object images, one analysis and one features workbook per participant, thumbnails and project.json. */
+/** Builds project_N.zip: participants.xlsx, the object images, the studio and labelled pictures, one analysis and one features workbook per participant, phase_b.xlsx and project.json. */
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { promises as fs } from "fs";
 import path from "path";
+import sharp from "sharp";
+import { buildAnnotationSvg } from "./annotate";
 import { loadSettings } from "../settings-store";
 import { EXPORT_DIR, readImage, readProject } from "./store";
-import { ANALYSIS_KEYS, FEATURE_CATEGORIES, STAGE_STEP, type Participant } from "./types";
+import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
 
 async function toBuffer(wb: ExcelJS.Workbook) {
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -39,6 +41,7 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     { header: "Image licence", key: "license", width: 16 },
     { header: "Licence URL", key: "licenseUrl", width: 36 },
     { header: "Image source URL", key: "sourceUrl", width: 40 },
+    { header: "Upload rights confirmed at", key: "rights", width: 24 },
     { header: "Current step", key: "step", width: 12 },
     { header: "Phase A completed", key: "done", width: 16 },
     { header: "Last updated", key: "updated", width: 22 },
@@ -58,6 +61,7 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
       license: c?.license ?? "",
       licenseUrl: c?.licenseUrl ?? "",
       sourceUrl: c?.sourceUrl ?? (p.object.galleryFile ? `gallery: ${p.object.galleryFile}` : ""),
+      rights: p.object.uploadRightsConfirmedAt ?? "",
       step: STAGE_STEP[p.stage],
       done: p.phaseACompleted ? "yes" : "no",
       updated: p.updatedAt,
@@ -85,22 +89,52 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
       { header: "Question", key: "q", width: 50 },
       { header: "Answer", key: "a", width: 70 },
     ];
-    ANALYSIS_KEYS.forEach((k, i) =>
-      as.addRow({ step: 10 + i, field: k, q: phaseA.analysisQuestions[i], a: p.object.analysis[k] }),
-    );
+    const story = p.object.story;
+    if (story?.openings?.length || story?.draft || story?.text) {
+      if (story.openings?.length) as.addRow({ step: "A10", field: "storyOpenings", q: "Opening words suggested by Claude", a: story.openings.join(" / ") });
+      if (story.draft) as.addRow({ step: "A10", field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story.draft });
+      as.addRow({ step: "A10", field: "story", q: phaseA.storyQuestion, a: story.text });
+    }
+    // Old projects have all six answers; new ones only step A11 (personalMeaning).
+    ANALYSIS_KEYS.forEach((k, i) => {
+      const a = p.object.analysis[k];
+      if (k === "personalMeaning" || a?.trim()) {
+        const q = k === "personalMeaning" && story ? phaseA.meaningQuestion : LEGACY_QUESTIONS[k];
+        // New numbering: the story is step A10 and this question A11; older projects keep their old step numbers.
+        const step = k === "personalMeaning" && story ? "A11" : 10 + i;
+        as.addRow({ step, field: k, q, a });
+      }
+    });
     as.getColumn("a").alignment = { wrapText: true, vertical: "top" };
     as.getColumn("q").alignment = { wrapText: true, vertical: "top" };
     styleHeader(as);
     folder.file(`object_analysis_${id}.xlsx`, await toBuffer(awb));
 
-    // physical_features_<id>.xlsx (with the thumbnails embedded)
+    // Step 12: studio picture, labels as SVG (refers to the picture next to it) and the two merged as PNG.
+    const rendering = p.object.rendering;
+    if (rendering) {
+      try {
+        const pic = await readImage(n, rendering.file);
+        const picName = `studio_picture_${id}.jpg`;
+        folder.file(picName, pic);
+        const f = p.object.physicalFeatures;
+        folder.file(`labelled_picture_${id}.svg`, buildAnnotationSvg(f, { href: picName, width: rendering.w, height: rendering.h, background: rendering.bg }));
+        const inline = buildAnnotationSvg(f, { href: `data:image/jpeg;base64,${pic.toString("base64")}`, width: rendering.w, height: rendering.h, background: rendering.bg });
+        folder.file(`labelled_picture_${id}.png`, await sharp(Buffer.from(inline)).png().toBuffer());
+      } catch (e) {
+        console.warn(`[phase-a] export: labelled picture for p${id} failed:`, e);
+      }
+    }
+
+    // physical_features_<id>.xlsx (older projects: with the table thumbnails embedded)
     const fwb = new ExcelJS.Workbook();
     const fs_ = fwb.addWorksheet("Physical features");
     fs_.columns = [
       { header: "Category", key: "cat", width: 12 },
       { header: "Label", key: "label", width: 22 },
       { header: "Colour (hex)", key: "hex", width: 14 },
-      { header: "Crop box (0–1000: x0, y0, x1, y1)", key: "box", width: 30 },
+      { header: "Arrow point on studio picture (0–1000: x, y)", key: "point", width: 26 },
+      { header: "Crop box, older projects (0–1000: x0, y0, x1, y1)", key: "box", width: 30 },
       { header: "Thumbnail file", key: "thumb", width: 30 },
       { header: "Thumbnail", key: "img", width: 12 },
     ];
@@ -118,20 +152,38 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
           cat,
           label: f.label,
           hex: f.hex ?? "",
+          point: f.point ? f.point.join(", ") : "",
           box: f.box ? f.box.join(", ") : "",
           thumb: thumb ? `thumbnails/${thumbName}` : "",
         });
-        r.height = 48;
+        if (thumb) r.height = 48;
         if (f.hex) r.getCell("hex").fill = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${f.hex.slice(1).toUpperCase()}` } };
         if (thumb) {
           const imgId = fwb.addImage({ base64: thumb.toString("base64"), extension: "png" });
-          fs_.addImage(imgId, { tl: { col: 5.1, row: row - 1 + 0.05 }, ext: { width: 60, height: 60 } });
+          fs_.addImage(imgId, { tl: { col: 6.1, row: row - 1 + 0.05 }, ext: { width: 60, height: 60 } });
         }
         row++;
       }
     }
     folder.file(`physical_features_${id}.xlsx`, await toBuffer(fwb));
   }
+
+  // Phase B (shared screen): when each step started and ended.
+  const bwb = new ExcelJS.Workbook();
+  const bs = bwb.addWorksheet("Phase B");
+  bs.columns = [
+    { header: "Step", key: "step", width: 8 },
+    { header: "Started", key: "start", width: 26 },
+    { header: "Completed", key: "end", width: 26 },
+    { header: "Duration (minutes)", key: "minutes", width: 18 },
+  ];
+  for (const step of PHASE_B_STEPS) {
+    const st = project.phaseB?.steps[step];
+    const minutes = st?.completedAt ? Math.round(((Date.parse(st.completedAt) - Date.parse(st.startedAt)) / 60000) * 10) / 10 : "";
+    bs.addRow({ step, start: st?.startedAt ?? "", end: st?.completedAt ?? "", minutes });
+  }
+  styleHeader(bs);
+  folder.file("phase_b.xlsx", await toBuffer(bwb));
 
   folder.file("project.json", JSON.stringify(project, null, 2));
 

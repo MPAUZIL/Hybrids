@@ -1,4 +1,4 @@
-/** Server-side state machine for steps 1–18. The participant page only sends actions; the server decides what comes next. */
+/** Server-side state machine for steps 1–14. The participant page only sends actions; the server decides what comes next. */
 import path from "path";
 import { promises as fs } from "fs";
 import { loadSettings } from "../settings-store";
@@ -11,14 +11,13 @@ import {
   updateParticipant,
 } from "./store";
 import {
-  ANALYSIS_KEYS,
   emptyParticipant,
-  nextAnalysisIndex,
   type ChatMessage,
   type Participant,
   type Project,
   type SessionView,
   type Stage,
+  storyLines,
 } from "./types";
 
 export class FlowError extends Error {}
@@ -47,6 +46,7 @@ export type Action =
   | { action: "decline" }
   | { action: "answer"; text: string }
   | { action: "confirmObject"; name: string }
+  | { action: "story"; lines: string[] }
   | { action: "finish" };
 
 export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Project> {
@@ -85,15 +85,10 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
           p.stage = "object";
           say(p, "bot", t.objectIntro);
         } else if (p.stage === "analysis") {
-          const i = nextAnalysisIndex(p);
-          if (i < 0) throw new FlowError("All questions are already answered.");
+          // Step 11: the only question left after the story.
           say(p, "user", text);
-          p.object.analysis[ANALYSIS_KEYS[i]] = text;
-          if (i + 1 < ANALYSIS_KEYS.length) {
-            say(p, "bot", t.analysisQuestions[i + 1]);
-          } else {
-            p.stage = "features";
-          }
+          p.object.analysis.personalMeaning = text;
+          p.stage = "features";
         } else {
           throw new FlowError("This step doesn't take a typed answer.");
         }
@@ -115,15 +110,30 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         p.object.name = name;
         say(p, "bot", t.confirmText);
         say(p, "user", name);
+        p.stage = "story";
+        say(p, "bot", t.storyQuestion);
+        return;
+      }
+
+      case "story": {
+        // Step 10: one line per opening; at least one must be continued. Lines left with only the opening are dropped.
+        expect("story");
+        const story = (p.object.story ??= { openings: [], text: "" });
+        if (!story.openings?.length) throw new FlowError("The opening words aren't ready yet.");
+        const lines = storyLines(a.lines, story.openings);
+        if (!lines.length) throw new FlowError(t.storyEmpty);
+        const text = lines.join("\n");
+        story.text = text;
+        say(p, "user", text);
         p.stage = "analysis";
-        say(p, "bot", t.analysisQuestions[0]);
+        say(p, "bot", t.meaningQuestion);
         return;
       }
 
       case "finish":
         expect("features");
-        if (!p.object.physicalFeatures.parts.length && !p.object.physicalFeatures.colours.length)
-          throw new FlowError("The table isn't ready yet.");
+        if (!Object.values(p.object.physicalFeatures).some((l) => l.length))
+          throw new FlowError("Please keep at least one label.");
         p.stage = "done";
         p.phaseACompleted = true;
         return;

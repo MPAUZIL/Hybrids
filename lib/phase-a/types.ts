@@ -1,20 +1,25 @@
 /** Phase A data model. Safe to import from client and server. */
 
-export type Stage = "consent" | "name" | "identity" | "object" | "analysis" | "features" | "done";
+export type Stage = "consent" | "name" | "identity" | "object" | "story" | "analysis" | "features" | "done";
 
-export const STAGE_ORDER: Stage[] = ["consent", "name", "identity", "object", "analysis", "features", "done"];
+export const STAGE_ORDER: Stage[] = ["consent", "name", "identity", "object", "story", "analysis", "features", "done"];
 
 /** Spec step number shown in the admin progress view for each stage. */
 export const STAGE_STEP: Record<Stage, string> = {
-  consent: "1",
-  name: "2",
-  identity: "3",
-  object: "4–9",
-  analysis: "10–15",
-  features: "16–17",
-  done: "18",
+  consent: "A1",
+  name: "A2",
+  identity: "A3",
+  object: "A4–A9",
+  story: "A10",
+  analysis: "A11",
+  features: "A12–A13",
+  done: "A14",
 };
 
+/**
+ * Answer fields. New participants fill only personalMeaning (step 11); the story (step 10) replaced
+ * the first five of the six questions. The other keys stay so projects saved before that change still export.
+ */
 export const ANALYSIS_KEYS = [
   "whoUsesIt",
   "whenUsed",
@@ -30,11 +35,13 @@ export type Box = [number, number, number, number];
 
 export interface Feature {
   label: string;
-  /** Parts, materials, textures: where to crop the thumbnail from. */
+  /** Where the label's arrow points on the studio picture, in 0–1000 of its width/height: [x, y]. */
+  point?: [number, number];
+  /** Older projects: crop box for the table thumbnail. */
   box?: Box;
   /** Colours: the swatch. */
   hex?: string;
-  /** Served URL of the saved thumbnail (crop or swatch). */
+  /** Older projects: served URL of the saved thumbnail. */
   thumbnailUrl?: string;
 }
 
@@ -74,6 +81,15 @@ export interface Participant {
     imageCredit: ImageCredit | null;
     /** Original gallery file name when chosen from the gallery. */
     galleryFile: string;
+    /** When the participant confirmed the upload rights statement (uploads only; ISO time). */
+    uploadRightsConfirmedAt?: string;
+    /** Step 12a: the studio picture Gemini made (or the participant's own photo if that failed). */
+    rendering?: { file: string; url: string; source: "gemini" | "original"; note?: string; w: number; h: number; /** Colour of the picture's edges, used for the label margins. */ bg?: string };
+    /**
+     * Step 10: the three opening words Claude suggested, and the story the participant sent (one line per
+     * continued opening). `draft` is only in projects saved when Claude still drafted a whole story.
+     */
+    story?: { openings?: string[]; draft?: string; text: string };
     analysis: Record<AnalysisKey, string>;
     physicalFeatures: PhysicalFeatures;
   };
@@ -87,7 +103,13 @@ export interface Project {
   serial: number;
   createdAt: string;
   participants: [Participant, Participant];
+  /** Phase B on the shared screen: when each step started and ended. */
+  phaseB?: { steps: Partial<Record<PhaseBStep, { startedAt: string; completedAt?: string }>> };
 }
+
+/** Phase B steps in order. Only B1 is specified so far; after it the shared screen shows a placeholder. */
+export const PHASE_B_STEPS = ["B1"] as const;
+export type PhaseBStep = (typeof PHASE_B_STEPS)[number];
 
 export const emptyFeatures = (): PhysicalFeatures => ({ parts: [], materials: [], colours: [], textures: [] });
 
@@ -105,6 +127,8 @@ export function emptyParticipant(id: 1 | 2): Participant {
       imageFile: "",
       imageCredit: null,
       galleryFile: "",
+      uploadRightsConfirmedAt: "",
+      story: { openings: [], text: "" },
       analysis: { whoUsesIt: "", whenUsed: "", whereUsed: "", howUsed: "", identityMeaning: "", personalMeaning: "" },
       physicalFeatures: emptyFeatures(),
     },
@@ -114,8 +138,28 @@ export function emptyParticipant(id: 1 | 2): Participant {
   };
 }
 
-/** Index of the next unanswered analysis question (6 = all answered). */
-export const nextAnalysisIndex = (p: Participant) => ANALYSIS_KEYS.findIndex((k) => !p.object.analysis[k].trim());
+/** The questions behind the old answer fields (projects saved before the story replaced them). */
+export const LEGACY_QUESTIONS: Record<AnalysisKey, string> = {
+  whoUsesIt: "Who uses this object?",
+  whenUsed: "When is it used? (time of day, time of year, or how often)",
+  whereUsed: "Where is it used?",
+  howUsed: "How is it used?",
+  identityMeaning: "What does this object say about your identity?",
+  personalMeaning: "Why is it meaningful to you?",
+};
+
+/**
+ * Step 10: the lines the participant really continued. A line counts when it has more than its opening words
+ * (or other words in their place); a line left empty or with only the opening is dropped.
+ */
+export function storyLines(lines: unknown, openings: string[]): string[] {
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  if (!Array.isArray(lines)) return [];
+  return lines
+    .slice(0, 3)
+    .map((l) => (typeof l === "string" ? norm(l).slice(0, 2000) : ""))
+    .filter((l, i) => /[\p{L}\p{N}]/u.test(l) && l.toLowerCase() !== norm(openings[i] || "").toLowerCase());
+}
 
 /** What the participant page receives. */
 export interface SessionView {

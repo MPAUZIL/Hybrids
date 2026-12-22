@@ -26,6 +26,7 @@ export async function POST(req: Request) {
     let credit: ImageCredit | null = null;
     let galleryFile = "";
     if (body.source === "upload") {
+      if (body.rightsConfirmed !== true) throw new FlowError("Please confirm the statement about the photo before uploading.");
       const m = /^data:image\/[\w.+-]+;base64,(.+)$/.exec(String(body.data || ""));
       if (!m) throw new FlowError("That file is not an image.");
       data = Buffer.from(m[1], "base64");
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
       p.object.imageUrlOrData = saved.url;
       p.object.imageCredit = credit;
       p.object.galleryFile = galleryFile;
+      p.object.uploadRightsConfirmedAt = body.source === "upload" ? new Date().toISOString() : "";
     });
     return NextResponse.json(await getView(n, pid));
   } catch (e) {

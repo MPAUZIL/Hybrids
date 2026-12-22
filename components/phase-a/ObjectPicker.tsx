@@ -32,9 +32,20 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
   const [searching, setSearching] = useState(false);
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Step 5 needs the rights statement ticked; steps 6–7 open only for someone without a photo of their own.
+  const [agreed, setAgreed] = useState(false);
+  const agreedRef = useRef(false);
+  agreedRef.current = agreed;
+  const [showAlt, setShowAlt] = useState(
+    obj.imageSource === "gallery" || obj.imageSource === "web_search",
+  );
+  const NEED_AGREE =
+    "Please tick the box to confirm the statement about the photo first.";
 
   useEffect(() => {
-    call<{ items: GalleryItem[] }>("/api/phase-a/gallery").then((j) => setGallery(j.items)).catch(() => setGallery([]));
+    call<{ items: GalleryItem[] }>("/api/phase-a/gallery")
+      .then((j) => setGallery(j.items))
+      .catch(() => setGallery([]));
   }, []);
 
   const select = async (body: Record<string, unknown>, label: string) => {
@@ -50,8 +61,19 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
   };
 
   const upload = async (blob: Blob) => {
+    if (!agreedRef.current) {
+      setError(NEED_AGREE);
+      return;
+    }
     try {
-      await select({ source: "upload", data: await fileToJpeg(blob) }, "upload");
+      await select(
+        {
+          source: "upload",
+          data: await fileToJpeg(blob),
+          rightsConfirmed: true,
+        },
+        "upload",
+      );
     } catch (e) {
       setError((e as Error).message);
     }
@@ -60,8 +82,11 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
   // Ctrl+V anywhere on this screen pastes a picture.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
-      if (!item) return;
+      const item = [...(e.clipboardData?.items || [])].find((i) =>
+        i.type.startsWith("image/"),
+      );
+      if (!item || (e.target as HTMLElement)?.closest?.("input, textarea"))
+        return;
       e.preventDefault();
       upload(item.getAsFile()!);
     };
@@ -75,7 +100,9 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
     setSearching(true);
     setError("");
     try {
-      const j = await call<{ results: WebImageResult[]; source: string }>(`/api/phase-a/search?q=${encodeURIComponent(q)}`);
+      const j = await call<{ results: WebImageResult[]; source: string }>(
+        `/api/phase-a/search?q=${encodeURIComponent(q)}`,
+      );
       setResults(j.results);
       setSearchSource(j.source);
     } catch (e) {
@@ -89,7 +116,14 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
     setBusy("confirm");
     setError("");
     try {
-      onView(await call("/api/phase-a/session", { project, p, action: "confirmObject", name }));
+      onView(
+        await call("/api/phase-a/session", {
+          project,
+          p,
+          action: "confirmObject",
+          name,
+        }),
+      );
     } catch (e) {
       setError((e as Error).message);
       setBusy("");
@@ -137,7 +171,11 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
                 placeholder="Name of your object"
                 disabled={!obj.imageFile}
               />
-              <button className="primary" type="submit" disabled={!obj.imageFile || !name.trim() || !!busy}>
+              <button
+                className="primary"
+                type="submit"
+                disabled={!obj.imageFile || !name.trim() || !!busy}
+              >
                 {busy === "confirm" ? "…" : t.confirmButton}
               </button>
             </div>
@@ -146,15 +184,36 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
 
         <div className="pa-options">
           {/* Step 5 */}
-          <section className="pa-option">
-            <h3>Upload</h3>
+          <section className="pa-option main">
+            <h3>Upload your photo</h3>
             <p>{t.uploadText}</p>
+            <div className="pa-rights">
+              <p>{t.uploadRightsText}</p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => {
+                    setAgreed(e.target.checked);
+                    if (e.target.checked && error === NEED_AGREE) setError("");
+                  }}
+                />
+                <span>{t.uploadRightsCheckbox}</span>
+              </label>
+            </div>
             <div
-              className={`pa-drop ${over ? "over" : ""}`}
+              className={`pa-drop ${over ? "over" : ""} ${agreed ? "" : "locked"}`}
               tabIndex={0}
               role="button"
-              onClick={() => fileRef.current?.click()}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fileRef.current?.click())}
+              aria-disabled={!agreed}
+              onClick={() =>
+                agreed ? fileRef.current?.click() : setError(NEED_AGREE)
+              }
+              onKeyDown={(e) =>
+                (e.key === "Enter" || e.key === " ") &&
+                (e.preventDefault(),
+                agreed ? fileRef.current?.click() : setError(NEED_AGREE))
+              }
               onDragOver={(e) => {
                 e.preventDefault();
                 setOver(true);
@@ -163,7 +222,9 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
               onDrop={(e) => {
                 e.preventDefault();
                 setOver(false);
-                const f = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
+                const f = [...e.dataTransfer.files].find((f) =>
+                  f.type.startsWith("image/"),
+                );
                 if (f) upload(f);
               }}
             >
@@ -183,68 +244,118 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
             />
           </section>
 
-          {/* Step 6 */}
-          <section className="pa-option">
-            <h3>Gallery</h3>
-            <p>{t.galleryText}</p>
-            <div className="pa-gallery">
-              {gallery === null && <div className="spinner small" />}
-              {gallery?.length === 0 && <span className="pa-empty">The gallery is empty.</span>}
-              {gallery?.map((g) => (
-                <button
-                  key={g.file}
-                  className={obj.galleryFile === g.file && obj.imageSource === "gallery" ? "on" : ""}
-                  onClick={() => select({ source: "gallery", file: g.file }, "gallery")}
-                  disabled={!!busy}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={g.url} alt={g.label} loading="lazy" />
-                  <span>{g.label}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Step 7 */}
-          <section className="pa-option">
-            <h3>Web search</h3>
-            <p>{t.searchText}</p>
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                search();
-              }}
+          {!showAlt ? (
+            <button
+              className="ghost pa-nophoto"
+              type="button"
+              onClick={() => setShowAlt(true)}
             >
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.searchPlaceholder} />
-              <button className="ghost" type="submit" disabled={searching || !q.trim()}>
-                {searching ? "…" : "Search"}
+              {t.noPhotoButton}
+            </button>
+          ) : (
+            <div className="pa-alt">
+              <button
+                className="link pa-back"
+                type="button"
+                onClick={() => setShowAlt(false)}
+              >
+                ← {t.backToUploadButton}
               </button>
-            </form>
-            {results && (
-              <>
-                <small className="pa-note">
-                  {results.length
-                    ? `Openly licensed images from ${searchSource}.`
-                    : "No openly licensed images found. Try other words."}
-                </small>
+              {/* Step 6 */}
+              <section className="pa-option">
+                <h3>Gallery</h3>
+                <p>{t.galleryText}</p>
                 <div className="pa-gallery">
-                  {results.map((r) => (
+                  {gallery === null && <div className="spinner small" />}
+                  {gallery?.length === 0 && (
+                    <span className="pa-empty">The gallery is empty.</span>
+                  )}
+                  {gallery?.map((g) => (
                     <button
-                      key={`${r.provider}-${r.id}`}
-                      onClick={() => select({ source: "web_search", provider: r.provider, id: r.id }, "web")}
+                      key={g.file}
+                      className={
+                        obj.galleryFile === g.file &&
+                        obj.imageSource === "gallery"
+                          ? "on"
+                          : ""
+                      }
+                      onClick={() =>
+                        select({ source: "gallery", file: g.file }, "gallery")
+                      }
                       disabled={!!busy}
-                      title={`${r.title} — ${r.creator} (${r.license})`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={r.thumbnail} alt={r.title} loading="lazy" referrerPolicy="no-referrer" />
-                      <span>{r.license}</span>
+                      <img src={g.url} alt={g.label} loading="lazy" />
+                      <span>{g.label}</span>
                     </button>
                   ))}
                 </div>
-              </>
-            )}
-          </section>
+              </section>
+
+              {/* Step 7 */}
+              <section className="pa-option">
+                <h3>Web search</h3>
+                <p>{t.searchText}</p>
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    search();
+                  }}
+                >
+                  <input
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder={t.searchPlaceholder}
+                  />
+                  <button
+                    className="ghost"
+                    type="submit"
+                    disabled={searching || !q.trim()}
+                  >
+                    {searching ? "…" : "Search"}
+                  </button>
+                </form>
+                {results && (
+                  <>
+                    <small className="pa-note">
+                      {results.length
+                        ? `Openly licensed images from ${searchSource}.`
+                        : "No openly licensed images found. Try other words."}
+                    </small>
+                    <div className="pa-gallery">
+                      {results.map((r) => (
+                        <button
+                          key={`${r.provider}-${r.id}`}
+                          onClick={() =>
+                            select(
+                              {
+                                source: "web_search",
+                                provider: r.provider,
+                                id: r.id,
+                              },
+                              "web",
+                            )
+                          }
+                          disabled={!!busy}
+                          title={`${r.title} — ${r.creator} (${r.license})`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={r.thumbnail}
+                            alt={r.title}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
+                          <span>{r.license}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
+          )}
         </div>
       </div>
       {error && <div className="error">{error}</div>}
