@@ -11,13 +11,13 @@ import {
   updateParticipant,
 } from "./store";
 import {
-  countBlanks,
   emptyParticipant,
   type ChatMessage,
   type Participant,
   type Project,
   type SessionView,
   type Stage,
+  storyLines,
 } from "./types";
 
 export class FlowError extends Error {}
@@ -46,7 +46,7 @@ export type Action =
   | { action: "decline" }
   | { action: "answer"; text: string }
   | { action: "confirmObject"; name: string }
-  | { action: "story"; text: string }
+  | { action: "story"; lines: string[] }
   | { action: "finish" };
 
 export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Project> {
@@ -116,14 +116,13 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
       }
 
       case "story": {
-        // Step 10: the participant fills in the blanks of Claude's draft (and may change anything else).
+        // Step 10: one line per opening; at least one must be continued. Lines left with only the opening are dropped.
         expect("story");
-        const text = required(a.text);
-        const story = (p.object.story ??= { draft: "", text: "" });
-        if (!story.draft) throw new FlowError("The example story isn't ready yet.");
-        const norm = (s: string) => s.replace(/\s+/g, " ").trim();
-        if (norm(text) === norm(story.draft)) throw new FlowError(t.storyUnchanged);
-        if (countBlanks(text) > 0) throw new FlowError(t.storyBlanksLeft);
+        const story = (p.object.story ??= { openings: [], text: "" });
+        if (!story.openings?.length) throw new FlowError("The opening words aren't ready yet.");
+        const lines = storyLines(a.lines, story.openings);
+        if (!lines.length) throw new FlowError(t.storyEmpty);
+        const text = lines.join("\n");
         story.text = text;
         say(p, "user", text);
         p.stage = "analysis";
@@ -133,8 +132,8 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
 
       case "finish":
         expect("features");
-        if (!p.object.physicalFeatures.parts.length && !p.object.physicalFeatures.colours.length)
-          throw new FlowError("The table isn't ready yet.");
+        if (!Object.values(p.object.physicalFeatures).some((l) => l.length))
+          throw new FlowError("Please keep at least one label.");
         p.stage = "done";
         p.phaseACompleted = true;
         return;

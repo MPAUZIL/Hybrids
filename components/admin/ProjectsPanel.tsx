@@ -18,6 +18,7 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
   const [qr, setQr] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState("");
+  const [onScreen, setOnScreen] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/phase-a/projects", { headers: headers(), cache: "no-store" });
@@ -25,6 +26,8 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
     if (!r.ok) return setMsg({ kind: "err", text: j.error });
     setProjects(j.projects);
     setLan(j.lan);
+    const a = await fetch("/api/phase-b/active", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+    if (a) setOnScreen(a.project);
   }, [headers]);
 
   useEffect(() => {
@@ -81,11 +84,31 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
     }
   };
 
+  /** Phase B: which project the shared screen shows (null = waiting screen). */
+  const showOnScreen = async (n: number | null) => {
+    const r = await fetch("/api/phase-b/active", { method: "POST", headers: headers(), body: JSON.stringify({ project: n }) });
+    const j = await r.json();
+    if (!r.ok) return setMsg({ kind: "err", text: j.error });
+    setOnScreen(j.project);
+    setMsg({ kind: "ok", text: n === null ? "The shared screen now waits for the next project." : `project_${n} is now on the shared screen.` });
+  };
+
   const openSideBySide = (n: number) => {
     const w = 420;
     const h = Math.min(860, screen.availHeight - 40);
     window.open(link(n, 1), `p${n}_1`, `width=${w},height=${h},left=0,top=0`);
     window.open(link(n, 2), `p${n}_2`, `width=${w},height=${h},left=${w + 20},top=0`);
+  };
+
+  /** Both phones and, to their right, the shared screen (with this project on it). */
+  const openAllThree = (n: number) => {
+    // Windows first, while the click still counts (pop-up blockers); then switch the shared screen to this project.
+    openSideBySide(n);
+    const left = 2 * 420 + 40;
+    const w = Math.max(640, screen.availWidth - left);
+    const h = screen.availHeight - 40;
+    window.open(`${origin}/phase-b`, "phase-b", `width=${w},height=${h},left=${left},top=0`);
+    if (onScreen !== n) showOnScreen(n);
   };
 
   return (
@@ -107,6 +130,14 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
             </select>
           </label>
         )}
+        <a className="ghost" href="/phase-b" target="phase-b">
+          Open shared screen ↗
+        </a>
+        {onScreen !== null && (
+          <button className="ghost" onClick={() => showOnScreen(null)}>
+            Clear shared screen
+          </button>
+        )}
       </div>
       {msg && <div className={msg.kind === "err" ? "error" : "okmsg"}>{msg.text}</div>}
       {projects?.length === 0 && <p className="intro">No projects yet. Create one to get the two participant links.</p>}
@@ -116,8 +147,18 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
           <div className="project-head">
             <h3>{pr.projectId}</h3>
             <div className="row">
+              {onScreen === pr.serial ? (
+                <span className="okmsg" style={{ margin: 0, padding: "6px 10px" }}>On the shared screen</span>
+              ) : (
+                <button className="ghost" onClick={() => showOnScreen(pr.serial)}>
+                  Show on shared screen
+                </button>
+              )}
               <button className="ghost" onClick={() => openSideBySide(pr.serial)}>
                 Open both side by side
+              </button>
+              <button className="ghost" onClick={() => openAllThree(pr.serial)}>
+                Open all three
               </button>
               <button className="ghost" onClick={() => exportZip(pr.serial)} disabled={busy === `export-${pr.serial}`}>
                 {busy === `export-${pr.serial}` ? "Exporting…" : "Export Project (ZIP / XLSX)"}

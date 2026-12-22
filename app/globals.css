@@ -184,7 +184,7 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .pa-cell{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;flex:none}
 .pa-cell img,.pa-cell .swatch{width:60px;height:60px;border-radius:8px;object-fit:cover;display:block;border:1px solid var(--line);background:var(--bg)}
 .pa-cell figcaption{font-size:12px;text-align:center;line-height:1.2;word-break:break-word}
-.pa-move{display:flex;justify-content:flex-end}
+.pa-move{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px}
 .pa-move-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--mix-soft);padding:12px;border-radius:12px}
 .pa-move-ask span{flex:1;min-width:160px}
 
@@ -224,12 +224,14 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .pa-alt .pa-option h3{font-size:15px;color:var(--ink)}
 .pa-back{align-self:flex-start}
 
-/* Step 10: short story from an editable example */
+/* Step 10: three lined rows that start with Claude's opening words; the lines are only drawn, not typed */
 .pa-story-q{font-size:17px;line-height:1.5;margin:4px 0 10px}
-.pa-story textarea{width:100%;min-height:15em;font:inherit;font-size:16px;line-height:1.9;background:var(--surface);color:var(--ink);border:1px solid var(--mix);border-radius:12px;padding:12px;resize:vertical}
-.pa-story-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap}
+.pa-story-sheet{background:var(--surface);border:1px solid var(--mix);border-radius:12px;padding:10px 14px 14px;display:grid;gap:14px}
+.pa-story-row{--lh:36px;min-height:0;width:100%;display:block;font:inherit;font-size:17px;line-height:var(--lh);color:var(--ink);border:0;outline:0;resize:none;overflow:hidden;padding:0 2px;
+  background:transparent repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - 1px),var(--muted) calc(var(--lh) - 1px),var(--muted) var(--lh));background-attachment:local}
+.pa-story-row:focus,.pa-story-row:focus-visible{outline:none;box-shadow:none;border:0;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - 1px),var(--mix) calc(var(--lh) - 1px),var(--mix) var(--lh))}
+.pa-story-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
 .pa-story-foot small{color:var(--muted)}
-.pa-story-foot small.warn{color:#f5b041}
 
 /* Step 12: studio picture with labelled arrows */
 .pa-annotated{position:relative;background:#000;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
@@ -238,3 +240,44 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .pa-annotated.updating{opacity:.7}
 .pa-annotated-msg{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:rgba(0,0,0,.75);color:var(--ink);font-size:14px}
 .pa-rerender{margin-top:8px}
+
+/* Phase B shared screen (/phase-b) */
+.pb-screen{min-height:100vh;display:flex;flex-direction:column;padding:24px 36px;gap:18px}
+.pb-head{display:flex;align-items:baseline;justify-content:space-between}
+.pb-head h1{margin:0;font-size:30px}
+.pb-head h1 span{color:var(--mix)}
+.pb-head small{color:var(--muted);font-size:16px}
+.pb-idle,.pb-start{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
+.pb-idle h2,.pb-start h2{font-size:44px;margin:0}
+.pb-idle p,.pb-start>p{font-size:22px;color:var(--muted);margin:0 0 12px}
+.pb-pair{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;width:100%}
+.pb-pair.small{flex:0;max-width:1100px}
+.pb-window{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.pb-window.p1{border-top:4px solid var(--a)}
+.pb-window.p2{border-top:4px solid var(--b)}
+.pb-who{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pb-who h3{margin:0;font-size:26px}
+.pb-step{color:var(--muted);font-size:16px}
+.pb-ready{background:var(--mix);color:#04120a;font-weight:600;border-radius:999px;padding:4px 14px}
+.pb-bar{height:6px;background:var(--line);border-radius:999px;overflow:hidden}
+.pb-bar i{display:block;height:100%;background:var(--mix);transition:width .6s}
+.pb-object{display:flex;flex-direction:column;align-items:center;gap:8px}
+.pb-object img{max-width:100%;max-height:38vh;border-radius:12px;object-fit:contain}
+.pb-labelled{width:100%}
+.pb-labelled svg{width:100%;height:auto;max-height:46vh;display:block;border-radius:12px}
+.pb-object h4{margin:0;font-size:22px}
+.pb-story{margin:0;font-size:19px;line-height:1.5;border-left:3px solid var(--mix);padding:2px 0 2px 14px;color:var(--ink)}
+.pb-story p{margin:0 0 6px}
+.pb-wait{color:var(--muted);font-size:18px;margin:6px 0}
+
+/* Step 13: direct editing of the labels on the picture */
+.pa-annotated-svg.placing svg{cursor:crosshair}
+.pa-labels-q{font-size:16px;line-height:1.5;margin:10px 0 6px}
+.pa-label-edit{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--mix);border-radius:12px;padding:12px;margin-top:6px}
+.pa-label-edit small{color:var(--muted)}
+.pa-label-edit input{font:inherit;font-size:17px}
+.pa-label-edit .row{display:flex;gap:8px;flex-wrap:wrap}
+.pa-cats{display:flex;gap:6px;flex-wrap:wrap}
+.pa-cats button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px}
+.pa-cats button.on{border-color:var(--mix);background:var(--mix-soft);color:var(--mix)}
+.ghost.danger{color:#f87171;border-color:#7f1d1d}

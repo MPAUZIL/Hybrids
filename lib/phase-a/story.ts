@@ -1,25 +1,33 @@
-/** Step 10: Claude drafts the start of a story with blanks (____) that the participant fills in from their own memory. */
+/** Step 10: Claude suggests three opening words (one to three words each) that the participant continues from their own memory. */
 import { askClaude } from "../claude";
 import type { Settings } from "../settings-defaults";
 import type { Participant } from "./types";
 
-/** How a blank looks in the story box. */
-const BLANK = "_".repeat(18);
-
-const STORY_SCHEMA = {
+const SCHEMA = {
   type: "object",
-  properties: { story: { type: "string" } },
-  required: ["story"],
+  properties: { openings: { type: "array", items: { type: "string" } } },
+  required: ["openings"],
   additionalProperties: false,
 };
 
+/** At most three words, without blanks or trailing dots Claude may add anyway. */
+const clean = (s: string) =>
+  s
+    .replace(/_+|…|\.{2,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .slice(0, 3)
+    .join(" ")
+    .slice(0, 40);
+
 /** Sends the photo, the object's name and the participant's cultural identity — never their name. */
-export async function draftStory(cfg: Settings["story"], p: Participant, jpeg: Buffer) {
-  const out = await askClaude<{ story: string }>({
+export async function suggestOpenings(cfg: Settings["story"], p: Participant, jpeg: Buffer): Promise<string[]> {
+  const out = await askClaude<{ openings: string[] }>({
     model: cfg.model,
     effort: cfg.effort,
     system: cfg.system,
-    schema: STORY_SCHEMA,
+    schema: SCHEMA,
     content: [
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") } },
       {
@@ -28,6 +36,7 @@ export async function draftStory(cfg: Settings["story"], p: Participant, jpeg: B
       },
     ],
   });
-  // Every blank becomes one long line, whatever Claude used (___, _____, …), to leave visible room for writing.
-  return out.story.replace(/\s*_{3,}\s*/g, " " + BLANK + " ").replace(/ ([.,;:!?])/g, "$1").trim().slice(0, 1500);
+  const openings = out.openings.map(clean).filter(Boolean).slice(0, 3);
+  if (openings.length < 3) throw new Error("Claude didn't suggest three openings. Please try again.");
+  return openings;
 }

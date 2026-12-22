@@ -1,4 +1,4 @@
-/** Steps 12b–13: Claude names the object's features on the studio picture, one point per label, and applies corrections. */
+/** Step 12b: Claude names the object's features on the studio picture, one point per label. (Step 13 edits them without AI: labels.ts.) */
 import type Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { askClaude } from "../claude";
@@ -30,13 +30,6 @@ const TABLE_SCHEMA = {
   required: ["parts", "materials", "colours", "textures"],
   properties: { parts: pointed, materials: pointed, colours, textures: pointed },
 };
-const CORRECTION_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["features", "reply", "move_on"],
-  properties: { features: TABLE_SCHEMA, reply: { type: "string" }, move_on: { type: "boolean" } },
-};
-
 interface PointOut {
   label: string;
   x: number;
@@ -118,25 +111,6 @@ export async function analyseFeatures(cfg: Settings["features"], p: Participant,
     ],
   });
   return fromOut(out, size);
-}
-
-/** A correction from the chat (step 13). */
-export async function correctFeatures(cfg: Settings["features"], p: Participant, jpeg: Buffer, message: string) {
-  const size = await sizeOf(jpeg);
-  const out = await askClaude<{ features: TableOut; reply: string; move_on: boolean }>({
-    model: cfg.model,
-    effort: cfg.effort,
-    system: cfg.correctionSystem,
-    schema: CORRECTION_SCHEMA,
-    content: [
-      imageBlock(jpeg),
-      {
-        type: "text",
-        text: `${sizeNote(size)}\n\nObject name: ${p.object.name}\n\nCurrent labels (points in pixels):\n${JSON.stringify(toOut(p.object.physicalFeatures, size), null, 1)}\n\nParticipant's message:\n${message}`,
-      },
-    ],
-  });
-  return { features: fromOut(out.features, size), reply: out.reply.trim(), moveOn: out.move_on };
 }
 
 export const featureCount = (f: PhysicalFeatures) => FEATURE_CATEGORIES.reduce((n, c) => n + f[c].length, 0);

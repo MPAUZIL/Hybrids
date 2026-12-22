@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { analyseFeatures, correctFeatures, hasPoints } from "@/lib/phase-a/features";
+import { analyseFeatures, hasPoints } from "@/lib/phase-a/features";
 import { FlowError, getView } from "@/lib/phase-a/flow";
 import { errorResponse } from "@/lib/phase-a/http";
+import { applyEdit, LabelError, parseEdit } from "@/lib/phase-a/labels";
 import { makeRendering } from "@/lib/phase-a/rendering";
 import { parseParticipantId, parseProjectNumber, readImage, readProject, updateParticipant } from "@/lib/phase-a/store";
 import { emptyFeatures } from "@/lib/phase-a/types";
@@ -25,21 +26,20 @@ export const maxDuration = 180;
  * Steps 12–13. The page calls the two parts of step 12 one after the other so it can say what is happening.
  * { project, p, phase: "render" }          → 16a: Gemini studio picture (once; `again: true` makes a new one and clears the labels)
  * { project, p, phase: "label" }           → 16b: Claude labels the features on that picture (once)
- * { project, p, message }                  → 17: applies a correction from the chat
- * Returns the new view plus `moveOn` when the participant asked to go on.
+ * { project, p, edit }                     → 13: one change to the labels (update text/point, delete, add); no AI
+ * Returns the new view.
  */
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const n = parseProjectNumber(body.project);
     const pid = parseParticipantId(body.p);
-    const message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
     const settings = await loadSettings();
-    const { features: cfg, phaseA } = settings;
+    const { features: cfg } = settings;
     const project = await readProject(n);
     const p = project.participants[pid - 1];
     if (p.stage !== "features") throw new FlowError("This step is not open.");
-    const reply = async (moveOn = false) => NextResponse.json({ ...(await getView(n, pid)), moveOn });
+    const reply = async () => NextResponse.json(await getView(n, pid));
 
     if (body.phase === "render") {
       if (p.object.rendering && !body.again) return reply();
@@ -56,30 +56,32 @@ export async function POST(req: Request) {
 
     const rendering = p.object.rendering;
     if (!rendering) throw new FlowError("The studio picture isn't ready yet.");
-    const jpeg = await readImage(n, rendering.file);
 
-    if (!message) {
+    if (body.edit) {
+      try {
+        const edit = parseEdit(body.edit);
+        await updateParticipant(n, pid, (x) => {
+          x.object.physicalFeatures = applyEdit(x.object.physicalFeatures, edit);
+        });
+      } catch (e) {
+        if (e instanceof LabelError) throw new FlowError(e.message);
+        throw e;
+      }
+      return reply();
+    }
+
+    {
+      const jpeg = await readImage(n, rendering.file);
       // 16b. If it was already labelled (page reloaded), just return it.
       if (hasPoints(p.object.physicalFeatures)) return reply();
       await once(`${n}:${pid}:label`, async () => {
         const features = await analyseFeatures(cfg, p, jpeg);
         await updateParticipant(n, pid, (x) => {
           x.object.physicalFeatures = features;
-          if (!x.chat.some((m) => m.stage === "features" && m.text === phaseA.featuresText))
-            x.chat.push({ from: "bot", text: phaseA.featuresText, stage: "features", at: new Date().toISOString() });
         });
       });
       return reply();
     }
-
-    const result = await correctFeatures(cfg, p, jpeg, message);
-    await updateParticipant(n, pid, (x) => {
-      const at = new Date().toISOString();
-      x.object.physicalFeatures = result.features;
-      x.chat.push({ from: "user", text: message, stage: "features", at });
-      if (result.reply) x.chat.push({ from: "bot", text: result.reply, stage: "features", at });
-    });
-    return reply(result.moveOn);
   } catch (e) {
     return errorResponse(e);
   }

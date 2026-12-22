@@ -64,14 +64,12 @@ export interface Settings {
     searchPlaceholder: string;
     confirmText: string;
     confirmButton: string;
-    /** Step 10: asks for a short story; Claude drafts one with blanks (____) for the participant to fill in. */
+    /** Step 10: asks for a short story; Claude suggests three opening words, one per lined row, that the participant continues. */
     storyQuestion: string;
     storyLoading: string;
     storySendButton: string;
-    storyUnchanged: string;
-    storyTooLong: string;
-    /** Shown while blanks (____) are left; sending waits until they are filled or removed. */
-    storyBlanksLeft: string;
+    /** Shown while no line is continued yet; sending waits. */
+    storyEmpty: string;
     /** Step 11. */
     meaningQuestion: string;
     /** Step 12a: while Gemini creates the studio picture. */
@@ -82,14 +80,13 @@ export interface Settings {
     renderFallbackNote: string;
     featuresText: string;
     moveButton: string;
-    moveConfirm: string;
     finalText: string;
     partnerFallback: string;
   };
   story: {
     model: string;
     effort: Effort;
-    /** Drafts the example story (step 10) from the photo, the object name and the participant's cultural identity. */
+    /** Suggests the three opening words (step 10) from the photo, the object name and the participant's cultural identity. */
     system: string;
   };
   /** Step 12a: Gemini turns the participant's photo into a studio picture on black. */
@@ -105,7 +102,6 @@ export interface Settings {
     /** First analysis: image + object name + answers → table. */
     system: string;
     /** Corrections from the chat. */
-    correctionSystem: string;
   };
   image: {
     model: string;
@@ -163,7 +159,7 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
   },
   phaseA: {
     consentText:
-      "Hello, and welcome. We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life. We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to suggest a short story, create a studio picture of your object and describe its features; your name is never sent to them. Shall we begin?",
+      "Hello, and welcome. We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life. We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to suggest words to start your story, create a studio picture of your object and describe its features; your name is never sent to them. Shall we begin?",
     acceptButton: "Yes, let's begin",
     declineButton: "No, thank you",
     declinedNotice: "No problem. Nothing was saved. You can start again whenever you like.",
@@ -183,21 +179,18 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     confirmText: "Confirm your choice by naming your object.",
     confirmButton: "Confirm",
     storyQuestion:
-      "Here is the start of a short story, up to three sentences, about a time this object is used. Fill in the blanks (____) with your own memory: who uses it, where, and when. You can also change any part of it.",
-    storyLoading: "Preparing the start of a story for you…",
+      "Think of a time this object is used. Here are three beginnings to help you remember. Continue one or more of them with your own memory: who, where, when. You can also change the opening words.",
+    storyLoading: "Choosing a few words to help you begin…",
     storySendButton: "Send my story",
-    storyUnchanged: "Please fill in the blanks with your own memory.",
-    storyTooLong: "Try to keep it to three sentences.",
-    storyBlanksLeft: "Please fill in every blank (____), or delete the ones you don't need.",
+    storyEmpty: "Please continue at least one of the beginnings with your own memory.",
     meaningQuestion: "Why is it meaningful to you?",
     renderingLoading: "Creating a studio picture of your object…",
     featuresLoading: "Finding its colours, materials, textures and parts…",
     rerenderButton: "Create the picture again",
     renderFallbackNote: "The studio picture couldn’t be created, so your own photo is shown.",
     featuresText:
-      "Are these the object’s features? You may correct or add more features. When you are satisfied with the result, please tell me to move to the next stage.",
+      "Here are the features of your object. Tap a label to change or delete it, or add a new one and tap the picture where it belongs. When you are happy with the result, press “Move to next stage”.",
     moveButton: "Move to next stage",
-    moveConfirm: "Shall we move to the next stage?",
     finalText:
       "Thank you! This is the end of the part on your phone. You are now invited to meet {partner}, your creative partner. Together you will sit in front of one shared screen and share one keyboard, to continue the journey side by side.",
     partnerFallback: "your partner",
@@ -205,14 +198,13 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
   story: {
     model: "claude-opus-5-5",
     effort: "low",
-    system: `You help a workshop participant tell a short story about an object that carries part of their cultural identity.
+    system: `You help a workshop participant begin a short story about an object that carries part of their cultural identity.
 You receive a photo of the object, its name, and the cultural identity the participant described.
-Write the frame of a story of three sentences about one moment when this object is used, so the participant can write their own memory into it: who uses it, where, when, and what happens.
-Most of the story is left blank. Write exactly three sentences. Each sentence is only its beginning (two to four words) followed by one blank, marked with four underscores: ____. Nothing comes after the blank except the full stop: no endings and no words in the middle.
-The beginnings and endings should open a door to a memory and fit the participant's cultural background and the object's real use in that culture, in plain everyday words. Do not invent names or details that the participant should tell.
-Example of the form (for a tea glass): "Every evening, ____. Around the low table, ____. Even today, ____."
+Do not write a story. Choose three short openings that invite the participant to write a sentence from their own memory of one moment when this object is used.
+Each opening is one word, two words, or three words in a row, and is the start of a sentence (for example "Every winter," or "My grandmother" or "The smell of"). Let each one point in a different direction: who, where, when.
+Make them fit the participant's cultural background and the object's real use in that culture, in plain everyday words. Do not invent names or details that the participant should tell. No underscores, dots or ellipses.
 Write in English, unless the cultural identity was written in another language; then write in that language.
-Return only the story with its blanks.`,
+Return the three openings.`,
   },
   rendering: {
     model: "", // empty = the Image tab's model, else GEMINI_IMAGE_MODEL from .env.local, else gemini-2.5-flash-image
@@ -237,10 +229,6 @@ Return four lists:
 At most 12 features in all. Labels are very short: one to three words, lowercase, in English unless the participant wrote in another language.
 For every feature give one point (x, y) in pixel coordinates of the picture (its size is given with the request; 0, 0 = top-left) that lies ON the object, exactly where that feature is clearly visible. Spread the points so they don't sit on top of each other.
 Use the object's name and what the participant told about it only to understand what the object is; describe what is physically visible.`,
-    correctionSystem: `You maintain the labels of an object's physical features (parts, materials, colours, textures) together with a workshop participant. Each label points at one spot of the object's picture.
-You receive the picture, the current labels as JSON, and the participant's latest message. Apply exactly what they ask: rename, remove, add, or change features. Keep everything they did not mention unchanged, including points. For a new feature give a point in pixel coordinates of the picture that lies on the object where it is visible (or the object's centre if it is not visible). For a new colour also give a fitting hex code. Keep at most 12 features in all.
-Set move_on to true only if the participant is asking to finish or move to the next stage.
-reply: one short, friendly sentence to the participant about what you changed (or asking what they mean if the message is unclear). Reply in the participant's language.`,
   },
   image: {
     model: "", // empty = GEMINI_IMAGE_MODEL from .env.local, else gemini-2.5-flash-image

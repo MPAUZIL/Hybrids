@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, fill, type Settings } from "@/lib/settings-defaults";
-import { buildAnnotationSvg, labelsReady } from "@/lib/phase-a/annotate";
-import { countBlanks, countSentences, type SessionView } from "@/lib/phase-a/types";
+import { buildAnnotationSvg, labelsReady, pictureFrame } from "@/lib/phase-a/annotate";
+import { MAX_LABELS, type LabelEdit } from "@/lib/phase-a/labels";
+import { FEATURE_CATEGORIES, type FeatureCategory } from "@/lib/phase-a/types";
+import type { SessionView } from "@/lib/phase-a/types";
 import { call } from "./api";
 import { ChatInput, ChatLog } from "./Chat";
 import ObjectPicker from "./ObjectPicker";
@@ -134,7 +136,31 @@ function ObjectCard({ view }: { view: SessionView }) {
   );
 }
 
-/** Step 10: Claude's story with blanks (____) in an editable box; the participant fills them in and may change the rest. */
+/** One lined writing row that grows with its text. The lines are drawn by CSS, so there is nothing to delete. */
+function StoryRow({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Always one empty line below the text, and at least two lines.
+    const lh = parseFloat(getComputedStyle(el).lineHeight) || 36;
+    el.style.height = "0px";
+    el.style.height = `${Math.max(lh * 2, el.scrollHeight + lh)}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      className="pa-story-row"
+      dir="auto"
+      rows={1}
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+/** Step 10: three lined rows, each starting with opening words Claude suggested; the participant continues one or more. */
 function StoryStage({
   t,
   view,
@@ -150,12 +176,24 @@ function StoryStage({
   onView: (v: SessionView) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
 }) {
-  const draft = view.participant.object.story?.draft || "";
-  const [text, setText] = useState(draft);
-  const [loading, setLoading] = useState(!draft);
+  const openings = view.participant.object.story?.openings ?? [];
+  const keep = `pa-story-${project}-${p}`; // survives a reload of the page
+  const [lines, setLines] = useState<string[]>([]);
+  const [loading, setLoading] = useState(!openings.length);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const started = useRef(false);
+
+  const start = useCallback(
+    (o: string[]) => {
+      let saved: string[] | null = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(keep) || "null");
+      } catch {}
+      setLines(Array.isArray(saved) && saved.length === o.length ? saved : o.map((w) => `${w} `));
+    },
+    [keep],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -163,29 +201,41 @@ function StoryStage({
     try {
       const v = await call<SessionView>("/api/phase-a/story", { project, p });
       onView(v);
-      setText(v.participant.object.story?.draft || "");
+      start(v.participant.object.story?.openings ?? []);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [project, p, onView]);
+  }, [project, p, onView, start]);
 
   useEffect(() => {
-    if (!draft && !started.current) {
-      started.current = true;
-      load();
-    }
-  }, [draft, load]);
+    if (started.current) return;
+    started.current = true;
+    if (openings.length) start(openings);
+    else load();
+  }, [openings, load, start]);
 
-  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
-  const unchanged = norm(text) === norm(draft);
-  const sentences = countSentences(text);
-  const blanks = countBlanks(text);
+  const edit = (i: number, v: string) =>
+    setLines((ls) => {
+      const next = ls.map((l, j) => (j === i ? v : l));
+      try {
+        localStorage.setItem(keep, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+  const norm = (x: string) => x.replace(/\s+/g, " ").trim().toLowerCase();
+  const continued = lines.filter((l, i) => /[\p{L}\p{N}]/u.test(l) && norm(l) !== norm(openings[i] || "")).length;
 
   const send = async () => {
     setSending(true);
-    await act({ action: "story", text });
+    const ok = await act({ action: "story", lines });
+    if (ok) {
+      try {
+        localStorage.removeItem(keep);
+      } catch {}
+    }
     setSending(false);
   };
 
@@ -199,23 +249,26 @@ function StoryStage({
           <div>{t.storyLoading}</div>
         </div>
       ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-        >
-          <textarea dir="auto" rows={10} value={text} onChange={(e) => setText(e.target.value)} disabled={!draft} />
-          <div className="pa-story-foot">
-            <small className={sentences > 3 ? "warn" : ""}>
-              {sentences} / 3 sentences{sentences > 3 ? ` · ${t.storyTooLong}` : ""}
-              {draft && unchanged && text.trim() ? ` · ${t.storyUnchanged}` : blanks > 0 ? ` · ${t.storyBlanksLeft}` : ""}
-            </small>
-            <button className="primary" type="submit" disabled={!draft || unchanged || blanks > 0 || !text.trim() || sending}>
-              {sending ? "…" : t.storySendButton}
-            </button>
-          </div>
-        </form>
+        lines.length > 0 && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <div className="pa-story-sheet">
+              {lines.map((l, i) => (
+                <StoryRow key={i} value={l} onChange={(v) => edit(i, v)} label={`Line ${i + 1}`} />
+              ))}
+            </div>
+            <div className="pa-story-foot">
+              <small>{continued ? "" : t.storyEmpty}</small>
+              <button className="primary" type="submit" disabled={!continued || sending}>
+                {sending ? "…" : t.storySendButton}
+              </button>
+            </div>
+          </form>
+        )
       )}
       {error && (
         <div className="error">
@@ -229,16 +282,22 @@ function StoryStage({
   );
 }
 
-/** Steps 12–13: the studio picture with labelled arrows, a chat for corrections, and the move-on button. */
+const CATEGORY_LABEL: Record<FeatureCategory, string> = { parts: "Part", materials: "Material", colours: "Colour", textures: "Texture" };
+
+/** Steps 12–13: the studio picture with labelled arrows; the participant edits the labels directly on it, then moves on. */
 function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionView; project: number; p: 1 | 2; onView: (v: SessionView) => void }) {
   const o = view.participant.object;
   const f = o.physicalFeatures;
   const rendering = o.rendering;
   const ready = !!rendering && labelsReady(f);
   const [phase, setPhase] = useState<"" | "render" | "label">("");
-  const [pending, setPending] = useState("");
-  const [askMove, setAskMove] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Step 13 editing: the label being edited ("cat:index") and its text, or a new label waiting for its place.
+  const [selected, setSelected] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [adding, setAdding] = useState<{ cat: FeatureCategory; label: string } | null>(null);
+  const total = FEATURE_CATEGORIES.reduce((n, c) => n + f[c].length, 0);
   const started = useRef(false);
 
   // 16a then 16b, each only if not done yet (a reload continues where it stopped).
@@ -273,23 +332,59 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
   }, [ready, build]);
 
   const svg = useMemo(
-    () => (rendering ? buildAnnotationSvg(f, { href: rendering.url, width: rendering.w, height: rendering.h, background: rendering.bg }) : ""),
-    [f, rendering],
+    () =>
+      rendering
+        ? buildAnnotationSvg(f, { href: rendering.url, width: rendering.w, height: rendering.h, background: rendering.bg, selected: selected ?? undefined })
+        : "",
+    [f, rendering, selected],
   );
 
-  const send = async (message: string) => {
-    setPending(message);
+  /** Sends one change; the server saves it, so the shared screen and the export show it too. */
+  const edit = async (change: LabelEdit) => {
+    setSaving(true);
     setError("");
     try {
-      const v = await call<SessionView & { moveOn: boolean }>("/api/phase-a/features", { project, p, message });
-      onView(v);
-      if (v.moveOn) setAskMove(true);
+      onView(await call<SessionView>("/api/phase-a/features", { project, p, edit: change }));
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
-      setPending("");
+      setSaving(false);
+    }
+  };
+
+  const selectedItem = (() => {
+    if (!selected) return null;
+    const [cat, i] = selected.split(":");
+    const item = f[cat as FeatureCategory]?.[Number(i)];
+    return item ? { cat: cat as FeatureCategory, index: Number(i), item } : null;
+  })();
+
+  const select = (key: string | null) => {
+    setAdding(null);
+    setSelected(key);
+    if (key) {
+      const [cat, i] = key.split(":");
+      setText(f[cat as FeatureCategory]?.[Number(i)]?.label ?? "");
+    }
+  };
+
+  /** A tap on a label selects it; a tap on the picture moves the selected arrow or places a new label. */
+  const onPictureClick = async (e: React.MouseEvent<HTMLDivElement>) => {
+    if (saving || !rendering) return;
+    const key = (e.target as Element).closest("[data-key]")?.getAttribute("data-key");
+    if (key) return select(key === selected ? null : key);
+    const svgEl = e.currentTarget.querySelector("svg");
+    const m = svgEl?.getScreenCTM();
+    if (!svgEl || !m) return;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const x = pt.x - pictureFrame(rendering.w).x;
+    if (x < 0 || x > rendering.w || pt.y < 0 || pt.y > rendering.h) return;
+    const point: [number, number] = [Math.round((x / rendering.w) * 1000), Math.round((pt.y / rendering.h) * 1000)];
+    if (selectedItem) await edit({ op: "update", cat: selectedItem.cat, index: selectedItem.index, point });
+    else if (adding?.label.trim()) {
+      if (await edit({ op: "add", cat: adding.cat, label: adding.label, point })) setAdding(null);
     }
   };
 
@@ -302,15 +397,15 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
     }
   };
 
-  const busy = !!phase || !!pending;
+  const busy = !!phase || saving;
 
   return (
     <main className="pa-features">
       <div className="pa-features-top">
         {rendering ? (
-          <div className={`pa-annotated ${phase || pending ? "updating" : ""}`}>
+          <div className={`pa-annotated ${phase || saving ? "updating" : ""}`}>
             {ready ? (
-              <div className="pa-annotated-svg" dangerouslySetInnerHTML={{ __html: svg }} />
+              <div className={`pa-annotated-svg ${selected || adding?.label.trim() ? "placing" : ""}`} onClick={onPictureClick} dangerouslySetInnerHTML={{ __html: svg }} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={rendering.url} alt={o.name} />
@@ -345,7 +440,7 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
             )}
           </div>
         )}
-        {ready && (
+        {ready && !selected && !adding && (
           <button className="link pa-rerender" onClick={() => build(true)} disabled={busy}>
             ↻ {t.rerenderButton}
           </button>
@@ -354,22 +449,66 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
 
       {ready && (
         <>
-          <ChatLog messages={view.participant.chat.filter((m) => m.stage === "features")} pending={pending} />
-          {askMove ? (
-            <div className="pa-move-ask">
-              <span>{t.moveConfirm}</span>
-              <button className="primary" onClick={finish}>Yes</button>
-              <button className="ghost" onClick={() => setAskMove(false)}>Not yet</button>
+          <p className="pa-labels-q">{t.featuresText}</p>
+          {selectedItem ? (
+            <form
+              className="pa-label-edit"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (await edit({ op: "update", cat: selectedItem.cat, index: selectedItem.index, label: text })) setSelected(null);
+              }}
+            >
+              <small>{CATEGORY_LABEL[selectedItem.cat]} · tap the picture to move the arrow</small>
+              <input dir="auto" value={text} onChange={(e) => setText(e.target.value)} maxLength={40} autoFocus />
+              <div className="row">
+                <button className="primary" type="submit" disabled={saving || !text.trim()}>Save</button>
+                <button
+                  className="ghost danger"
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    if (await edit({ op: "delete", cat: selectedItem.cat, index: selectedItem.index })) setSelected(null);
+                  }}
+                >
+                  Delete
+                </button>
+                <button className="ghost" type="button" onClick={() => setSelected(null)}>Done</button>
+              </div>
+            </form>
+          ) : adding ? (
+            <div className="pa-label-edit">
+              <div className="pa-cats">
+                {FEATURE_CATEGORIES.map((c) => (
+                  <button key={c} type="button" className={adding.cat === c ? "on" : ""} onClick={() => setAdding({ ...adding, cat: c })}>
+                    {CATEGORY_LABEL[c]}
+                  </button>
+                ))}
+              </div>
+              <input
+                dir="auto"
+                placeholder="One to three words"
+                value={adding.label}
+                maxLength={40}
+                onChange={(e) => setAdding({ ...adding, label: e.target.value })}
+                autoFocus
+              />
+              <small>{adding.label.trim() ? "Now tap the picture where it belongs." : "Write the feature, then tap the picture where it belongs."}</small>
+              <div className="row">
+                <button className="ghost" type="button" onClick={() => setAdding(null)}>Cancel</button>
+              </div>
             </div>
           ) : (
-            <>
-              <ChatInput onSend={send} placeholder="Correct or add a feature…" />
-              <div className="pa-move">
-                <button className="primary" onClick={finish} disabled={busy}>
-                  {t.moveButton}
-                </button>
-              </div>
-            </>
+            <div className="pa-move">
+              <button className="ghost" onClick={() => {
+                  setSelected(null);
+                  setAdding({ cat: "parts", label: "" });
+                }} disabled={busy || total >= MAX_LABELS}>
+                + Add a feature
+              </button>
+              <button className="primary" onClick={finish} disabled={busy || total === 0}>
+                {t.moveButton}
+              </button>
+            </div>
           )}
         </>
       )}

@@ -90,8 +90,9 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
       { header: "Answer", key: "a", width: 70 },
     ];
     const story = p.object.story;
-    if (story?.draft || story?.text) {
-      as.addRow({ step: 10, field: "storyDraft", q: "Story with blanks drafted by Claude", a: story.draft });
+    if (story?.openings?.length || story?.draft || story?.text) {
+      if (story.openings?.length) as.addRow({ step: 10, field: "storyOpenings", q: "Opening words suggested by Claude", a: story.openings.join(" / ") });
+      if (story.draft) as.addRow({ step: 10, field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story.draft });
       as.addRow({ step: 10, field: "story", q: phaseA.storyQuestion, a: story.text });
     }
     // Old projects have all six answers; new ones only step 11 (personalMeaning).

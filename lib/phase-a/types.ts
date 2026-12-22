@@ -85,8 +85,11 @@ export interface Participant {
     uploadRightsConfirmedAt?: string;
     /** Step 12a: the studio picture Gemini made (or the participant's own photo if that failed). */
     rendering?: { file: string; url: string; source: "gemini" | "original"; note?: string; w: number; h: number; /** Colour of the picture's edges, used for the label margins. */ bg?: string };
-    /** Step 10: the story with blanks Claude drafted, and the story the participant sent after filling it in. */
-    story?: { draft: string; text: string };
+    /**
+     * Step 10: the three opening words Claude suggested, and the story the participant sent (one line per
+     * continued opening). `draft` is only in projects saved when Claude still drafted a whole story.
+     */
+    story?: { openings?: string[]; draft?: string; text: string };
     analysis: Record<AnalysisKey, string>;
     physicalFeatures: PhysicalFeatures;
   };
@@ -119,7 +122,7 @@ export function emptyParticipant(id: 1 | 2): Participant {
       imageCredit: null,
       galleryFile: "",
       uploadRightsConfirmedAt: "",
-      story: { draft: "", text: "" },
+      story: { openings: [], text: "" },
       analysis: { whoUsesIt: "", whenUsed: "", whereUsed: "", howUsed: "", identityMeaning: "", personalMeaning: "" },
       physicalFeatures: emptyFeatures(),
     },
@@ -139,15 +142,18 @@ export const LEGACY_QUESTIONS: Record<AnalysisKey, string> = {
   personalMeaning: "Why is it meaningful to you?",
 };
 
-/** Blanks (____) still left in a story draft. */
-export const countBlanks = (text: string) => (text.match(/_{3,}/g) || []).length;
-
-/** Sentences in a short text (for the "up to three sentences" hint). */
-export const countSentences = (text: string) =>
-  text
-    .split(/(?<=[.!?…؟。])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => /[\p{L}\p{N}]/u.test(s)).length;
+/**
+ * Step 10: the lines the participant really continued. A line counts when it has more than its opening words
+ * (or other words in their place); a line left empty or with only the opening is dropped.
+ */
+export function storyLines(lines: unknown, openings: string[]): string[] {
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  if (!Array.isArray(lines)) return [];
+  return lines
+    .slice(0, 3)
+    .map((l) => (typeof l === "string" ? norm(l).slice(0, 2000) : ""))
+    .filter((l, i) => /[\p{L}\p{N}]/u.test(l) && l.toLowerCase() !== norm(openings[i] || "").toLowerCase());
+}
 
 /** What the participant page receives. */
 export interface SessionView {
