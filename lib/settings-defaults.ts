@@ -83,6 +83,21 @@ export interface Settings {
     finalText: string;
     partnerFallback: string;
   };
+  /** Texts on the Phase B shared screen (/phase-b). */
+  phaseB: {
+    idleTitle: string;
+    idleText: string;
+    workingText: string;
+    readyLabel: string;
+    b1Title: string;
+    b1Text: string;
+    moveButton: string;
+    b1Confirm: string;
+    yesButton: string;
+    notYetButton: string;
+    /** Shown after B1 until the next Phase B step is specified. */
+    afterText: string;
+  };
   story: {
     model: string;
     effort: Effort;
@@ -194,6 +209,20 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     finalText:
       "Thank you! This is the end of the part on your phone. You are now invited to meet {partner}, your creative partner. Together you will sit in front of one shared screen and share one keyboard, to continue the journey side by side.",
     partnerFallback: "your partner",
+  },
+  phaseB: {
+    idleTitle: "Welcome",
+    idleText: "Waiting for the next pair.",
+    workingText: "Working on the phone…",
+    readyLabel: "Ready",
+    b1Title: "Meet each other's objects",
+    b1Text:
+      "Take turns presenting your object to your partner: what it is, how it is used, and why it matters to you. The pictures, labels and stories on the screen can help you.",
+    moveButton: "Move to next stage",
+    b1Confirm: "Have you both presented your objects?",
+    yesButton: "Yes",
+    notYetButton: "Not yet",
+    afterText: "Thank you! The next stage will start here soon.",
   },
   story: {
     model: "claude-opus-5-5",

@@ -251,13 +251,12 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .pb-idle h2,.pb-start h2{font-size:44px;margin:0}
 .pb-idle p,.pb-start>p{font-size:22px;color:var(--muted);margin:0 0 12px}
 .pb-pair{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;width:100%}
-.pb-pair.small{flex:0;max-width:1100px}
 .pb-window{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
 .pb-window.p1{border-top:4px solid var(--a)}
 .pb-window.p2{border-top:4px solid var(--b)}
 .pb-who{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pb-who h3{margin:0;font-size:26px}
-.pb-step{color:var(--muted);font-size:16px}
+.pb-step-no{color:var(--muted);font-size:16px}
 .pb-ready{background:var(--mix);color:#04120a;font-weight:600;border-radius:999px;padding:4px 14px}
 .pb-bar{height:6px;background:var(--line);border-radius:999px;overflow:hidden}
 .pb-bar i{display:block;height:100%;background:var(--mix);transition:width .6s}
@@ -281,3 +280,14 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .pa-cats button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px}
 .pa-cats button.on{border-color:var(--mix);background:var(--mix-soft);color:var(--mix)}
 .ghost.danger{color:#f87171;border-color:#7f1d1d}
+
+/* Phase B steps on the shared screen */
+.pb-step{flex:1;display:flex;flex-direction:column;gap:18px}
+.pb-step-head{text-align:center;max-width:980px;margin:0 auto}
+.pb-step-head h2{font-size:40px;margin:0 0 8px}
+.pb-step-head p{font-size:22px;line-height:1.45;color:var(--ink);margin:0}
+.pb-move{position:sticky;bottom:0;display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0 16px;background:linear-gradient(to bottom,transparent,var(--bg) 35%)}
+.pb-step .pb-labelled svg{max-height:40vh}
+.pb-step .pb-object img{max-height:34vh}
+.pb-move .primary,.pb-ask .primary,.pb-ask .ghost{font-size:18px;padding:12px 24px}
+.pb-ask{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--mix);border-radius:14px;padding:12px 18px;font-size:19px}

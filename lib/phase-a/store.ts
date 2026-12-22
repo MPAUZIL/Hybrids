@@ -90,6 +90,16 @@ export async function readProject(n: number): Promise<Project> {
   }
 }
 
+/** Reads the project, lets `fn` change it, and writes it back (serialized per project). */
+export function updateProject(n: number, fn: (project: Project) => void | Promise<void>): Promise<Project> {
+  return withLock(n, async () => {
+    const project = await readProject(n);
+    await fn(project);
+    await writeJson(projectFile(n), project);
+    return project;
+  });
+}
+
 /** Reads the project, lets `fn` change one participant, and writes it back (serialized per project). */
 export function updateParticipant(
   n: number,

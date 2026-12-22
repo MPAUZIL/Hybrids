@@ -1,4 +1,4 @@
-/** Builds project_N.zip: participants.xlsx, the object images, the studio and labelled pictures, one analysis and one features workbook per participant, and project.json. */
+/** Builds project_N.zip: participants.xlsx, the object images, the studio and labelled pictures, one analysis and one features workbook per participant, phase_b.xlsx and project.json. */
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { promises as fs } from "fs";
@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { buildAnnotationSvg } from "./annotate";
 import { loadSettings } from "../settings-store";
 import { EXPORT_DIR, readImage, readProject } from "./store";
-import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, STAGE_STEP, type Participant } from "./types";
+import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
 
 async function toBuffer(wb: ExcelJS.Workbook) {
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -91,17 +91,17 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     ];
     const story = p.object.story;
     if (story?.openings?.length || story?.draft || story?.text) {
-      if (story.openings?.length) as.addRow({ step: 10, field: "storyOpenings", q: "Opening words suggested by Claude", a: story.openings.join(" / ") });
-      if (story.draft) as.addRow({ step: 10, field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story.draft });
-      as.addRow({ step: 10, field: "story", q: phaseA.storyQuestion, a: story.text });
+      if (story.openings?.length) as.addRow({ step: "A10", field: "storyOpenings", q: "Opening words suggested by Claude", a: story.openings.join(" / ") });
+      if (story.draft) as.addRow({ step: "A10", field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story.draft });
+      as.addRow({ step: "A10", field: "story", q: phaseA.storyQuestion, a: story.text });
     }
-    // Old projects have all six answers; new ones only step 11 (personalMeaning).
+    // Old projects have all six answers; new ones only step A11 (personalMeaning).
     ANALYSIS_KEYS.forEach((k, i) => {
       const a = p.object.analysis[k];
       if (k === "personalMeaning" || a?.trim()) {
         const q = k === "personalMeaning" && story ? phaseA.meaningQuestion : LEGACY_QUESTIONS[k];
-        // New numbering: the story is step 10 and this question step 11; older projects keep their old step numbers.
-        const step = k === "personalMeaning" && story ? 11 : 10 + i;
+        // New numbering: the story is step A10 and this question A11; older projects keep their old step numbers.
+        const step = k === "personalMeaning" && story ? "A11" : 10 + i;
         as.addRow({ step, field: k, q, a });
       }
     });
@@ -167,6 +167,23 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     }
     folder.file(`physical_features_${id}.xlsx`, await toBuffer(fwb));
   }
+
+  // Phase B (shared screen): when each step started and ended.
+  const bwb = new ExcelJS.Workbook();
+  const bs = bwb.addWorksheet("Phase B");
+  bs.columns = [
+    { header: "Step", key: "step", width: 8 },
+    { header: "Started", key: "start", width: 26 },
+    { header: "Completed", key: "end", width: 26 },
+    { header: "Duration (minutes)", key: "minutes", width: 18 },
+  ];
+  for (const step of PHASE_B_STEPS) {
+    const st = project.phaseB?.steps[step];
+    const minutes = st?.completedAt ? Math.round(((Date.parse(st.completedAt) - Date.parse(st.startedAt)) / 60000) * 10) / 10 : "";
+    bs.addRow({ step, start: st?.startedAt ?? "", end: st?.completedAt ?? "", minutes });
+  }
+  styleHeader(bs);
+  folder.file("phase_b.xlsx", await toBuffer(bwb));
 
   folder.file("project.json", JSON.stringify(project, null, 2));
 

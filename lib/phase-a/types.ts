@@ -6,14 +6,14 @@ export const STAGE_ORDER: Stage[] = ["consent", "name", "identity", "object", "s
 
 /** Spec step number shown in the admin progress view for each stage. */
 export const STAGE_STEP: Record<Stage, string> = {
-  consent: "1",
-  name: "2",
-  identity: "3",
-  object: "4–9",
-  story: "10",
-  analysis: "11",
-  features: "12–13",
-  done: "14",
+  consent: "A1",
+  name: "A2",
+  identity: "A3",
+  object: "A4–A9",
+  story: "A10",
+  analysis: "A11",
+  features: "A12–A13",
+  done: "A14",
 };
 
 /**
@@ -103,7 +103,13 @@ export interface Project {
   serial: number;
   createdAt: string;
   participants: [Participant, Participant];
+  /** Phase B on the shared screen: when each step started and ended. */
+  phaseB?: { steps: Partial<Record<PhaseBStep, { startedAt: string; completedAt?: string }>> };
 }
+
+/** Phase B steps in order. Only B1 is specified so far; after it the shared screen shows a placeholder. */
+export const PHASE_B_STEPS = ["B1"] as const;
+export type PhaseBStep = (typeof PHASE_B_STEPS)[number];
 
 export const emptyFeatures = (): PhysicalFeatures => ({ parts: [], materials: [], colours: [], textures: [] });
 
