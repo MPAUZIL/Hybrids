@@ -10,6 +10,16 @@ export async function GET(req: Request) {
   const scope = new URL(req.url).searchParams.get("scope");
   if (scope === "ui") return NextResponse.json({ ui: s.ui });
   if (scope === "phaseA") return NextResponse.json({ phaseA: s.phaseA });
+  if (scope === "mechanisms") {
+    const { name, principle, instruction } = s.clash;
+    return NextResponse.json({
+      mechanisms: s.mechanisms,
+      clash: { name, principle, instruction },
+      selfOrganization: (({ name, principle, instruction, emptyText, loadingText, clickHint, captureButton }) => ({
+        name, principle, instruction, emptyText, loadingText, clickHint, captureButton,
+      }))(s.selfOrganization),
+    });
+  }
   if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });
   return NextResponse.json(s);
 }

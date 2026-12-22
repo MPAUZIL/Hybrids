@@ -1,0 +1,39 @@
+{
+  "components": [
+    {
+      "name": "black agal cord ring",
+      "look": "A doubled ring of thick black wrapped cord, two parallel coils bound together into a flat oval loop.",
+      "count": 1,
+      "size": 0.45,
+      "file": "black_agal_cord_ring.png"
+    },
+    {
+      "name": "red-white houndstooth square",
+      "look": "A square patch of soft cotton woven in a dense red-and-white fishnet houndstooth pattern of tiny interlocking checks.",
+      "count": 4,
+      "size": 0.3,
+      "file": "red_white_houndstooth_square.png"
+    },
+    {
+      "name": "herringbone border strip",
+      "look": "A long rectangular band of white cotton printed with rows of red herringbone chevron leaves like stylised olive branches.",
+      "count": 3,
+      "size": 0.4,
+      "file": "herringbone_border_strip.png"
+    },
+    {
+      "name": "striped corner piece",
+      "look": "A triangular white cotton corner with crossing pale-red and bright-red stripes forming a small plaid grid where they intersect.",
+      "count": 4,
+      "size": 0.25,
+      "file": "striped_corner_piece.png"
+    },
+    {
+      "name": "hemmed white edge",
+      "look": "A narrow strip of plain white cotton hem with a thin pink pinstripe running along its stitched edge.",
+      "count": 3,
+      "size": 0.35,
+      "file": "hemmed_white_edge.png"
+    }
+  ]
+}

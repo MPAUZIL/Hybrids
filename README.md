@@ -4,6 +4,7 @@ Two participants from different cultures each bring an identity object, and toge
 
 - `/`: **Phase A** (spec steps 1–18). Each participant works on their own phone (or a phone-size window): consent, name, cultural identity, choosing a picture of their object (upload / gallery / openly licensed web search), six questions about it, and a features table that Claude builds and the participant corrects in the chat. Ends on a waiting screen for Phase B.
 - `/admin`: projects (participant links, QR codes, progress, export) and every text and prompt.
+- `/mechanisms`: **hybrid methods** (Phase B, one shared screen for both participants that fits without scrolling). Method 1, Clash, is at `/mechanisms/clash`; the menu on the left lists the other 9 as "coming soon".
 - `/hybrid`: the earlier two-person prototype (questions → Gemini hybrid image).
 
 ## Setup
@@ -32,6 +33,15 @@ Open http://localhost:3000/admin, press **+ New project**, and open the two part
 - Web search uses Openverse (Creative Commons and public domain only), with Wikimedia Commons as fallback. The chosen picture is downloaded with its licence, author and source.
 - Claude receives the object picture, its name and the six answers. It never receives the participant's name or cultural identity.
 - Diagram on step 18: replace `public/phase-a/diagram.svg` with the real diagram.
+
+## Hybrid mechanisms
+
+- **Objects** are transparent cutouts in `mechanisms/objects/` (the file name is the object's name). Chanukah lamp and Keffiyeh are ready. `POST /api/mechanisms/objects` with `{"galleryFile": "<file>"}` makes a cutout of any picture in `Identity_objects_gallery/`: Gemini redraws the object alone on a flat green (or magenta) background, and `lib/cutout.ts` makes that colour transparent.
+- **Method 1 (Clash)**: Claude studies both cutouts and returns, for each object, its parts (possible connection places) and its distinctive features, plus 4 alternatives with a value for every slider. Gemini draws the 4 in parallel. After the pair chooses one, the sliders (base object, feature, action: add/overlay/replace, connection place, scale, contrast, finish, function, arrangement) change the parameters, and each "Generate" draws a new version. When the base stays the same, the current picture is sent too, with the list of what changed. All versions stay in a strip so the pair can go back.
+- The screen shows the first two cutouts, or the ones named in `?a=<id>&b=<id>` (ids are the file names without `.png`).
+- **Save** asks the pair to name the hybrid, then writes `data/hybrids/hybrid_N/`: `hybrid.json` (the name, objects, analysis, every version's parameters) and one image per version, plus `final.png`.
+- **Method 2 (Self-Organization)** at `/mechanisms/self-organization`: The start button ("Change the balance of things") has Claude split each object into 4–5 components, and Gemini draws each component alone (keyed out to a transparent PNG). This runs once per object; the result is kept in `mechanisms/components/<object>/` (delete the folder to redo it). In the middle the components float like particles, then pile up inside a closed box, using matter-js physics in the browser. A click lets chance move the box (shake, tilt, spin, float, or random). Under each object the participants choose which components go in and how many of each (− / +, 0–12; clicking the picture leaves it out or puts it back). Added pieces fall in from the top, and the pile stays. "Capture" keeps the configuration; "Save" names it and saves all captures to `data/hybrids/hybrid_N/`.
+- Texts and prompts: admin → "Method 1: Clash" and "Methods: shared". Slider names and the words each slider stop adds to the image prompt: `lib/mechanisms/clash.ts`.
 
 ## Settings page (/admin)
 
