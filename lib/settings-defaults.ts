@@ -129,6 +129,62 @@ export interface Settings {
     sendPhotos: boolean;
     aspectRatio: string; // "" = model default
   };
+  /** Shared by all hybrid mechanisms (Phase B). */
+  mechanisms: {
+    /** Gemini: isolate the object from its photo on a flat key colour. Placeholder: {name} */
+    isolatePrompt: string;
+    emptyText: string;
+    loadingPlan: string;
+    loadingImage: string;
+    chooseText: string;
+    chooseButton: string;
+    generateButton: string;
+    saveButton: string;
+    savedText: string;
+    menuTitle: string;
+    comingSoon: string;
+    nameLabel: string;
+    saveConfirmButton: string;
+  };
+  clash: {
+    name: string;
+    /** Background for Claude only; not shown to participants. */
+    inspiration: string;
+    /** The instruction on the button in the middle, before starting. */
+    instruction: string;
+    principle: string;
+    /** One rule per line. */
+    rules: string;
+    model: string;
+    effort: Effort;
+    /** Claude: analyse both objects and propose 4 alternatives. Placeholders: {name} {inspiration} {principle} {rules} {actions} */
+    system: string;
+    /** Placeholders: {nameA} {nameB} */
+    userTemplate: string;
+    /**
+     * Gemini: the image of one version. Placeholders: {baseName} {donorName} {feature} {place} {action}
+     * {scale} {contrast} {finish} {func} {order} {idea} {previous}
+     */
+    imageTemplate: string;
+    /** Added as {previous} when the current version's image is sent as photo 3. Placeholder: {changes} */
+    previousText: string;
+  };
+  selfOrganization: {
+    name: string;
+    /** The instruction on the button in the middle, before starting. */
+    instruction: string;
+    principle: string;
+    emptyText: string;
+    loadingText: string;
+    clickHint: string;
+    captureButton: string;
+    model: string;
+    effort: Effort;
+    /** Claude: split one object into components. Placeholder: {name} */
+    decomposeSystem: string;
+    /** Gemini: draw one component alone on a key colour. Placeholders: {objectName} {component} {look} */
+    componentPrompt: string;
+  };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -274,6 +330,107 @@ Use the object's name and what the participant told about it only to understand 
       "Create one photorealistic image of a single hybrid object that merges the object in the first photo with the object in the second photo.\n\n{image_prompt}",
     sendPhotos: true,
     aspectRatio: "",
+  },
+  mechanisms: {
+    isolatePrompt: `Isolate the {name} from this photo as a single standalone object. Show ONLY the {name}, complete and whole, centred, and nothing else (no person, no hands, no face, no props). Keep its real shape, colours, materials and pattern faithful to the photo; complete hidden parts plausibly.
+Place it on a perfectly flat, uniform chroma-green background (#00FF00) with no shadow, no gradient and no floor. If the object itself is green, use a flat magenta background (#FF00FF) instead.
+Product photo, even soft light, sharp edges.`,
+    emptyText: "Your hybrid will appear here.",
+    loadingPlan: "Studying both objects and planning four hybrids…",
+    loadingImage: "Building the hybrid…",
+    chooseText: "Four ways to join your objects. Choose the one you prefer.",
+    chooseButton: "Choose this one",
+    generateButton: "Generate with these settings",
+    saveButton: "Save this hybrid",
+    savedText: "Saved. Choose another method from the menu, or keep playing.",
+    menuTitle: "Methods",
+    comingSoon: "Coming soon",
+    nameLabel: "Name your hybrid",
+    saveConfirmButton: "Save",
+  },
+  clash: {
+    name: "Clash",
+    instruction: "Bring differences together",
+    inspiration:
+      "Andrea Branzi's Animali Domestici: a furniture collection that combines industrially manufactured components with natural, irregular tree branches and wooden elements. The contrasting materials and forms coexist within functional objects, preserving their distinct identities rather than merging into a uniform aesthetic.",
+    principle:
+      "Heterogeneous elements can be integrated into a functional whole while preserving their distinct material, formal, and symbolic identities.",
+    rules: `Select one identity object as your base. You can use the object as a whole, or pick a central element of it.
+Identify a distinctive feature or component from the second identity object.
+Introduce this feature into the base object by one of these actions: adding, overlaying, or replacing an existing component.
+Preserve the core structural logic of the base object while introducing a contrasting visual, material, or symbolic quality.`,
+    model: "claude-opus-5-5",
+    effort: "medium",
+    system: `You design hybrid objects for a co-design workshop, following one design mechanism.
+
+Mechanism: {name}
+Inspiration: {inspiration}
+Design principle: {principle}
+Rules:
+{rules}
+
+You receive two identity objects, A and B, each as a cutout photo with its name.
+
+1. Analyse each object:
+- parts: 4–6 structural components of the object, where something could be added, overlaid or replaced when it is the base (e.g. "base", "candle cups", "central shaft"). Include "the whole object" as the last part.
+- features: 4–6 distinctive features or components that could be transplanted into the other object: an element, a material, a pattern, a gesture (e.g. "black agal cord", "red-white checkered weave", "filigree spirals").
+Labels: short, lowercase, 1–4 words.
+
+2. Propose 4 clearly different hybrid alternatives that follow the rules. Across the four: use both A and B as the base at least once, use each action ({actions}) at least once, and vary the connection place. In every alternative the base keeps its core structural logic and stays recognisable, while the foreign feature keeps its own material, form and symbolic identity: contrast and coexistence, not blending.
+
+For each alternative return:
+- title: 2–4 evocative words
+- description: 2 short sentences for the participants: what was taken from which object, and how it joins the base
+- base: "A" or "B"
+- feature: exactly one of the OTHER object's features
+- place: exactly one of the base's parts
+- action: 0 = add, 1 = overlay, 2 = replace
+- scale, contrast, finish, func, order: 0–4 each (scale: detail → dominant; contrast: adapted → clash; finish: raw → industrial; func: sculptural → fully usable; order: symmetric → organic)
+- idea: 2–3 sentences in English for an image model describing the single resulting physical object: what it looks like and exactly how the feature sits on the base.`,
+    userTemplate: 'A is "{nameA}". B is "{nameB}". Analyse both and propose 4 alternatives.',
+    imageTemplate: `Create one photorealistic studio photograph of a single hybrid object made from the objects in the reference photos.
+Design principle: two heterogeneous elements coexist in one functional object, each keeping its own material, form and identity. Contrast, not blending.
+
+Base object (photo 1): {baseName}. Keep its overall structure, proportions and structural logic recognisable.
+Feature taken from photo 2 ({donorName}): {feature}.
+Connection place on the base: {place}.
+Action: {action}
+Scale: {scale}
+Contrast: {contrast}
+Finish: {finish}
+Function: {func}
+Arrangement: {order}
+
+Design idea (where it differs from the settings above, follow the settings): {idea}
+{previous}
+Show the whole object, centred, on a plain light-grey seamless studio background, soft even light. No people, no hands, no text.`,
+    previousText:
+      "Photo 3 is the current version of this hybrid. The participants changed these settings: {changes}. Make these changes clearly and visibly in the new image (the change must be obvious when the two images are compared), and keep everything else as in photo 3.",
+  },
+  selfOrganization: {
+    name: "Self-Organization",
+    instruction: "Change the balance of things",
+    principle:
+      "Generate hybrids through the interaction of components within a predefined system, allowing chance to influence the outcome.",
+    emptyText: "The components of both objects will move here.",
+    loadingText: "Breaking both objects into components…",
+    clickHint: "Click the space to let chance rearrange the components",
+    captureButton: "Capture this configuration",
+    model: "claude-opus-5-5",
+    effort: "medium",
+    decomposeSystem: `You decompose an identity object into components for a co-design game. The components of two objects are dropped together into a shared frame, where they move, collide and pile up by chance, forming new hybrid configurations.
+
+Look at the cutout photo of the object "{name}". Return 4–5 components that together carry the object's identity: structural elements, ornaments, pattern units, pieces of its material. Each component is ONE physical piece that could be cut out and held, for example for a keffiyeh "black agal cord ring", "red-white checkered square", "fringe tassel"; for a Chanukah lamp "filigree panel", "ball finial", "oil cup", "base bar".
+
+For each component return:
+- name: 1–4 words, lowercase
+- look: one English sentence describing exactly what the isolated piece looks like (shape, material, colour, pattern), as seen in the photo
+- count: how many copies go into the frame, 1–10 (small repeated units more, large unique parts 1–2)
+- size: the piece's longest side relative to the whole object, between 0.1 and 1`,
+    componentPrompt: `From the {objectName} in this photo, show ONLY this one component, alone and complete: {component}. {look}
+Nothing else: no other parts of the object, no person, no hands. Keep its real colours, material and pattern faithful to the photo.
+Centred, filling most of the frame, on a perfectly flat, uniform chroma-green background (#00FF00) with no shadow, no gradient and no floor. If the component itself is green, use a flat magenta background (#FF00FF) instead.
+Product photo, even soft light, sharp edges.`,
   },
 };
 

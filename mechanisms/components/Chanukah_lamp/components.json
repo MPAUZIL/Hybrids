@@ -1,0 +1,39 @@
+{
+  "components": [
+    {
+      "name": "filigree panel",
+      "look": "A tall narrow rectangular silver filigree panel with a pointed top, filled with spiraling wire scrolls, heart shapes and a central eight-petaled flower rosette.",
+      "count": 5,
+      "size": 0.75,
+      "file": "filigree_panel.png"
+    },
+    {
+      "name": "silver ball finial",
+      "look": "A small round polished silver disc-ball with a slightly hammered, matte golden-silver surface.",
+      "count": 10,
+      "size": 0.1,
+      "file": "silver_ball_finial.png"
+    },
+    {
+      "name": "candle cup",
+      "look": "A small cylindrical silver cup with a rolled rim and plain tarnished surface, used to hold a candle.",
+      "count": 4,
+      "size": 0.12,
+      "file": "candle_cup.png"
+    },
+    {
+      "name": "base bar",
+      "look": "A long rectangular solid silver box-shaped bar with a slightly scratched, dull satin surface and a raised rim on top.",
+      "count": 1,
+      "size": 1,
+      "file": "base_bar.png"
+    },
+    {
+      "name": "ball foot",
+      "look": "A small shiny round silver sphere serving as a foot beneath the base.",
+      "count": 4,
+      "size": 0.1,
+      "file": "ball_foot.png"
+    }
+  ]
+}

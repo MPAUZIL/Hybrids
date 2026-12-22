@@ -9,3 +9,10 @@ next-env.d.ts
 # Phase A participant data and exports (personal data, do not commit)
 data/
 exports/
+
+# macOS
+.DS_Store
+
+# Inspiration photos for the methods (other designers' work; kept locally, not used by the app)
+mechanisms/Animali Domestici/
+mechanisms/Oggetto a composizione autocondotta/
