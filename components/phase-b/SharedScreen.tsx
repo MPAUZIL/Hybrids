@@ -12,6 +12,8 @@ export default function SharedScreen() {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** The B2 button wakes up a second after the screen appears, so a double click on B1's "Yes" can't skip B2. */
+  const [awake, setAwake] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -31,9 +33,12 @@ export default function SharedScreen() {
   useEffect(() => {
     setAsking(false);
     setError("");
+    setAwake(false);
+    const id = setTimeout(() => setAwake(true), 1000);
+    return () => clearTimeout(id);
   }, [mode, state?.project]);
 
-  /** The pair confirmed: finish this Phase B step. */
+  /** Finish this Phase B step and go to the next. */
   const moveOn = async () => {
     if (!state?.project) return;
     setBusy(true);
@@ -103,6 +108,22 @@ export default function SharedScreen() {
                 {t.moveButton}
               </button>
             )}
+          </div>
+        </section>
+      ) : state.mode === "B2" ? (
+        <section className="pb-step pb-read">
+          <div className="pb-reading">
+            <h2>{t.b2Title}</h2>
+            {t.b2Text.split(/\n\s*\n/).map((para, i) => (
+              <p key={i}>{para}</p>
+            ))}
+            <p className="pb-question">{t.b2Question}</p>
+          </div>
+          <div className="pb-move">
+            {error && <span className="error">{error}</span>}
+            <button className="primary" onClick={moveOn} disabled={busy || !awake}>
+              {t.moveButton}
+            </button>
           </div>
         </section>
       ) : (

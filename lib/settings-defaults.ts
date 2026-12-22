@@ -95,7 +95,11 @@ export interface Settings {
     b1Confirm: string;
     yesButton: string;
     notYetButton: string;
-    /** Shown after B1 until the next Phase B step is specified. */
+    b2Title: string;
+    /** Paragraphs are separated by an empty line. */
+    b2Text: string;
+    b2Question: string;
+    /** Shown after the last specified Phase B step. */
     afterText: string;
   };
   story: {
@@ -222,6 +226,11 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     b1Confirm: "Have you both presented your objects?",
     yesButton: "Yes",
     notYetButton: "Not yet",
+    b2Title: "Imagine a shared future",
+    b2Text:
+      "Over long stretches of time, communities shift and remake their relationships. As cultures meet and change, so do the objects we keep and the ways we use them.\n\nNow, imagine your two communities living together in the same shared space in the future.",
+    b2Question:
+      "How might the two objects you brought from the present influence each other, and transform into the objects of that shared life?",
     afterText: "Thank you! The next stage will start here soon.",
   },
   story: {

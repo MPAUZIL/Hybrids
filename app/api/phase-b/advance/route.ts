@@ -7,7 +7,7 @@ import { completeStep, getActiveProject, ScreenError, screenState } from "@/lib/
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** The shared screen's move-on button (after the pair confirmed). Body: { project, step: "B1" } */
+/** The shared screen's move-on button . Body: { project, step: "B1" | "B2" } */
 export async function POST(req: Request) {
   try {
     const body = await req.json();
