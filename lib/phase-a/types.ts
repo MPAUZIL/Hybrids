@@ -107,8 +107,8 @@ export interface Project {
   phaseB?: { steps: Partial<Record<PhaseBStep, { startedAt: string; completedAt?: string }>> };
 }
 
-/** Phase B steps in order. Only B1 is specified so far; after it the shared screen shows a placeholder. */
-export const PHASE_B_STEPS = ["B1"] as const;
+/** Phase B steps in order. After the last one the shared screen shows a placeholder until more are specified. */
+export const PHASE_B_STEPS = ["B1", "B2"] as const;
 export type PhaseBStep = (typeof PHASE_B_STEPS)[number];
 
 export const emptyFeatures = (): PhysicalFeatures => ({ parts: [], materials: [], colours: [], textures: [] });

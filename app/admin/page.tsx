@@ -78,7 +78,7 @@ const SECTIONS: SectionDef[] = [
   {
     id: "phaseB",
     title: "Phase B texts",
-    intro: "Texts on the shared screen (/phase-b): the waiting screen, the live view while the pair is on their phones, and step B1.",
+    intro: "Texts on the shared screen (/phase-b): the waiting screen, the live view while the pair is on their phones, and steps B1–B2.",
     fields: [
       { path: "phaseB.idleTitle", label: "Waiting screen: title", kind: "text" },
       { path: "phaseB.idleText", label: "Waiting screen: text", kind: "text" },
@@ -86,11 +86,14 @@ const SECTIONS: SectionDef[] = [
       { path: "phaseB.readyLabel", label: "Live view: badge when a participant finished Phase A", kind: "text" },
       { path: "phaseB.b1Title", label: "Step B1: title", kind: "text" },
       { path: "phaseB.b1Text", label: "Step B1: text", kind: "textarea", rows: 3 },
-      { path: "phaseB.moveButton", label: "Step B1: move-on button", kind: "text" },
+      { path: "phaseB.moveButton", label: "Steps B1–B2: move-on button", kind: "text" },
       { path: "phaseB.b1Confirm", label: "Step B1: question after the move-on button", kind: "text" },
       { path: "phaseB.yesButton", label: "Step B1: yes", kind: "text" },
       { path: "phaseB.notYetButton", label: "Step B1: not yet", kind: "text" },
-      { path: "phaseB.afterText", label: "After B1: shown until the next step is specified", kind: "text" },
+      { path: "phaseB.b2Title", label: "Step B2: title", kind: "text" },
+      { path: "phaseB.b2Text", label: "Step B2: text", kind: "textarea", rows: 6, help: "Leave an empty line between paragraphs." },
+      { path: "phaseB.b2Question", label: "Step B2: highlighted question", kind: "textarea", rows: 3 },
+      { path: "phaseB.afterText", label: "After B2: shown until the next step is specified", kind: "text" },
     ],
   },
   {
