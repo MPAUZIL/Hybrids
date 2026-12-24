@@ -271,7 +271,6 @@ export default function Clash() {
                   <Spinner text={t.loadingPlan} />
                 ) : (
                   <>
-                    <p>{t.emptyText}</p>
                     <button className="primary" disabled={!obj || ids.A === ids.B} onClick={createAlternatives}>
                       {m.instruction}
                     </button>

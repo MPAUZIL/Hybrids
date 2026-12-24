@@ -1,7 +1,8 @@
 /**
  * The Self-Organization space: components as physical bodies inside a box (matter-js).
  * They start floating like particles, then gravity takes over and they pile up. Each chance
- * event (shake, tilt, spin, float) moves the framework so they rearrange themselves.
+ * event (shake, tilt, spin, float) moves the framework so they rearrange themselves; after it
+ * they gather towards the middle of the box's floor, into one arrangement.
  * Browser only.
  */
 import Matter from "matter-js";
@@ -109,6 +110,9 @@ export class Space {
   /** 0 while floating, ramps to 1. */
   private gravityMix = 0;
   private floatUntil = 0;
+  /** After a move: the parts are drawn together towards the middle until then. */
+  private gatherFrom = 0;
+  private gatherUntil = 0;
   private specs: PieceSpec[] = [];
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -171,13 +175,18 @@ export class Space {
     this.makeFrame();
     this.makePieces();
     this.float(2200);
+    this.gather(2200);
   }
 
-  /** A chance event, moving the framework. */
+  /** A chance event, moving the framework; then the parts gather. */
   chance(kind: ChanceKind) {
     const e = ENERGY[this.energyLevel] ?? 1;
+    this.returnEscaped();
     this.wake();
-    if (kind === "Float") return this.float(1400 * e);
+    if (kind === "Float") {
+      this.float(1400 * e);
+      return this.gather(1400 * e);
+    }
     if (!this.frame) return;
     const frame = this.frame;
     const centre = { x: this.w / 2, y: this.h / 2 };
@@ -191,13 +200,15 @@ export class Space {
         translate(frame, { x: next.x - prev.x, y: next.y - prev.y }, true);
         prev = next;
       });
-      return;
+      return this.gather(700);
     }
     const turn =
       kind === "Tilt"
         ? (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.35) * e
         : (Math.random() < 0.5 ? -1 : 1) * (Math.PI * (0.6 + Math.random() * 1.1));
-    this.task(kind === "Tilt" ? 700 : 1500, (_p, dp) => rotate(frame, turn * dp, centre, true));
+    const dur = kind === "Tilt" ? 700 : 1500;
+    this.task(dur, (_p, dp) => rotate(frame, turn * dp, centre, true));
+    this.gather(dur);
   }
 
   /** The space as a picture, for captures. */
@@ -205,8 +216,52 @@ export class Space {
     return this.canvas.toDataURL("image/png");
   }
 
+  /** Only the parts inside the box, as they lie, cropped on a plain background: what Gemini gets. */
+  arrangement(): string {
+    const inside = this.pieces.filter((p) => this.inside(p));
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const { body: b } of inside) {
+      minX = Math.min(minX, b.bounds.min.x);
+      minY = Math.min(minY, b.bounds.min.y);
+      maxX = Math.max(maxX, b.bounds.max.x);
+      maxY = Math.max(maxY, b.bounds.max.y);
+    }
+    if (!isFinite(minX)) return this.snapshot();
+    const side = Math.max(maxX - minX, maxY - minY) * 1.12;
+    const out = 1024, k = out / side;
+    const c = document.createElement("canvas");
+    c.width = c.height = out;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, out, out);
+    ctx.setTransform(k, 0, 0, k, (side - (maxX - minX)) / 2 * k - minX * k, (side - (maxY - minY)) / 2 * k - minY * k);
+    for (const p of inside) this.drawPiece(ctx, p);
+    return c.toDataURL("image/jpeg", 0.9);
+  }
+
   private wake() {
     for (const p of this.pieces) Sleeping.set(p.body, false);
+  }
+
+  /** Whether a part is inside the framework (which may have turned or moved). */
+  private inside(p: Piece) {
+    const f = this.frame;
+    if (!f) return true;
+    const half = Math.min(this.w, this.h) * 0.34;
+    const dx = p.body.position.x - f.position.x, dy = p.body.position.y - f.position.y;
+    const c = Math.cos(-f.angle), s = Math.sin(-f.angle);
+    return Math.abs(dx * c - dy * s) < half && Math.abs(dx * s + dy * c) < half;
+  }
+
+  /** A part that slipped out of the box during a move falls back in from the middle. */
+  private returnEscaped() {
+    if (!this.frame) return;
+    const S = Math.min(this.w, this.h);
+    for (const p of this.pieces) {
+      if (this.inside(p)) continue;
+      Body.setPosition(p.body, { x: this.frame.position.x + (Math.random() - 0.5) * S * 0.2, y: this.frame.position.y + (Math.random() - 0.5) * S * 0.2 });
+      Body.setVelocity(p.body, { x: 0, y: 0 });
+    }
   }
 
   private float(ms: number) {
@@ -217,6 +272,13 @@ export class Space {
       Body.setVelocity(p.body, { x: (Math.random() - 0.5) * 6 * e, y: (Math.random() - 0.5) * 6 * e });
       Body.setAngularVelocity(p.body, (Math.random() - 0.5) * 0.1 * e);
     }
+  }
+
+  /** Once the move is over, the parts are drawn together for a while. */
+  private gather(afterMs: number) {
+    const now = performance.now();
+    this.gatherFrom = now + afterMs;
+    this.gatherUntil = now + afterMs + 3000;
   }
 
   private task(dur: number, step: Task["step"], done?: () => void) {
@@ -304,8 +366,26 @@ export class Space {
         Body.applyForce(p.body, p.body.position, { x: (Math.random() - 0.5) * m, y: (Math.random() - 0.5) * m });
       }
     }
+    // Gathering: drawn sideways towards the middle (gravity does the rest), fading out.
+    if (now > this.gatherFrom && now < this.gatherUntil) {
+      const k = 1.4e-6 * (600 / Math.min(this.w, this.h)) * Math.min(1, (this.gatherUntil - now) / 1000);
+      const cx = this.w / 2;
+      for (const p of this.pieces) {
+        const b = p.body;
+        if (b.isSleeping || !this.inside(p)) continue;
+        Body.applyForce(b, b.position, { x: -(b.position.x - cx) * k * b.mass, y: 0 });
+      }
+    }
     Engine.update(this.engine, 1000 / 60);
     this.draw();
+  }
+
+  private drawPiece(ctx: CanvasRenderingContext2D, p: Piece) {
+    ctx.save();
+    ctx.translate(p.body.position.x, p.body.position.y);
+    ctx.rotate(p.body.angle);
+    ctx.drawImage(p.sprite.img, -p.cx, -p.cy, p.w, p.h);
+    ctx.restore();
   }
 
   private draw() {
@@ -325,12 +405,6 @@ export class Space {
       }
     }
     // Components.
-    for (const p of this.pieces) {
-      ctx.save();
-      ctx.translate(p.body.position.x, p.body.position.y);
-      ctx.rotate(p.body.angle);
-      ctx.drawImage(p.sprite.img, -p.cx, -p.cy, p.w, p.h);
-      ctx.restore();
-    }
+    for (const p of this.pieces) this.drawPiece(ctx, p);
   }
 }

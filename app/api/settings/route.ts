@@ -15,9 +15,18 @@ export async function GET(req: Request) {
     return NextResponse.json({
       mechanisms: s.mechanisms,
       clash: { name, principle, instruction },
-      selfOrganization: (({ name, principle, instruction, emptyText, loadingText, clickHint, captureButton }) => ({
-        name, principle, instruction, emptyText, loadingText, clickHint, captureButton,
+      selfOrganization: (({ name, principle, instruction, emptyText, loadingText, clickHint, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel }) => ({
+        name, principle, instruction, emptyText, loadingText, clickHint, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel,
       }))(s.selfOrganization),
+      split: (({ name, principle, instruction, emptyText, clickHint, captureButton, loadingLines, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel }) => ({
+        name, principle, instruction, emptyText, clickHint, captureButton, loadingLines, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel,
+      }))(s.split),
+      symbolicTransfer: (({ name, principle, instruction, loadingText, chooseText, needText, loadingImage, functionLabel, symbolicLabel, aestheticLabel, scaleLabel }) => ({
+        name, principle, instruction, loadingText, chooseText, needText, loadingImage, functionLabel, symbolicLabel, aestheticLabel, scaleLabel,
+      }))(s.symbolicTransfer),
+      negotiation: (({ name, principle, instruction, loadingText, chooseText, loadingImage, resetAllButton, addPlaceholder, addButton, addingText, oneChangeText, oneChange }) => ({
+        name, principle, instruction, loadingText, chooseText, loadingImage, resetAllButton, addPlaceholder, addButton, addingText, oneChangeText, oneChange,
+      }))(s.negotiation),
     });
   }
   if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });

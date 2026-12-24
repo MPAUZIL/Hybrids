@@ -13,7 +13,7 @@ const ext = (mime: string) => (mime.includes("png") ? "png" : mime.includes("web
 
 /**
  * Saves a hybrid to data/hybrids/hybrid_N/: hybrid.json (its name, mechanism, objects, every version's
- * parameters) and one image per version. The chosen version is also saved as final.<ext>.
+ * parameters) and one image per version (and, for Method 2, the arrangement it was made from). The chosen version is also saved as final.<ext>.
  */
 export async function POST(req: Request) {
   try {
@@ -38,7 +38,13 @@ export async function POST(req: Request) {
         await fs.writeFile(path.join(dir, file), Buffer.from(img.data, "base64"));
         if (v.id === chosen.id) await fs.writeFile(path.join(dir, `final.${ext(img.mime)}`), Buffer.from(img.data, "base64"));
       }
-      record.push({ id: v.id, label: v.label, title: v.title, description: v.description, params: v.params, idea: v.idea, file });
+      let source = "";
+      if (v.source?.startsWith("data:image/")) {
+        const img = dataUrlToInline(v.source);
+        source = `${v.label}_arrangement.${ext(img.mime)}`.replace(/[^\w.\-]/g, "_");
+        await fs.writeFile(path.join(dir, source), Buffer.from(img.data, "base64"));
+      }
+      record.push({ id: v.id, label: v.label, title: v.title, description: v.description, params: v.params, idea: v.idea, file, ...(source && { source }) });
     }
     await fs.writeFile(
       path.join(dir, "hybrid.json"),

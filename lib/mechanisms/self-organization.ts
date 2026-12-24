@@ -1,6 +1,7 @@
 /**
  * Method 2: Self-Organization. The components of both objects move inside a shared box;
- * a click lets chance (shake, tilt, spin, float) rearrange them until they settle.
+ * a click lets chance (shake, tilt, spin, float) rearrange them, and they gather into one
+ * arrangement. Gemini turns a chosen arrangement into one object, sculptural … functional.
  * The parameter names live here; texts and prompts are in settings (editable at /admin).
  */
 import type { ParamDef } from "./types";
@@ -37,6 +38,9 @@ export const PARAMS: ParamDef[] = [
 ];
 
 export const DEFAULT_PARAMS = { chance: 0, energy: 2 };
+/** The scale for the object Gemini makes, shown once there is an object. The first one is drawn in between. */
+export const FORMS = ["Sculptural", "Leaning sculptural", "Between", "Leaning functional", "Functional"] as const;
+export const FIRST_FORM = 2;
 
 export const ENERGY = [0.4, 0.7, 1, 1.5, 2.2];
 export const GRAVITY = 0.8;

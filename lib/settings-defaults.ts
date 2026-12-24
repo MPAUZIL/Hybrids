@@ -173,13 +173,180 @@ export interface Settings {
     emptyText: string;
     loadingText: string;
     clickHint: string;
-    captureButton: string;
+    /** Turns the arrangement in the box into one object (Gemini). */
+    objectButton: string;
+    objectLoadingText: string;
+    keepButton: string;
+    againButton: string;
+    backButton: string;
     model: string;
     effort: Effort;
     /** Claude: split one object into components. Placeholder: {name} */
     decomposeSystem: string;
     /** Gemini: draw one component alone on a key colour. Placeholders: {objectName} {component} {look} */
     componentPrompt: string;
+    /**
+     * Gemini: turn the arrangement into one object. Sent with the arrangement, then both objects.
+     * Placeholders: {nameA} {nameB} {form}
+     */
+    objectPrompt: string;
+    /**
+     * Added when the scale moves on an object they see: the fourth image is that object.
+     * Placeholders: {from} (where it was) {step} (a step / a big step) {direction}
+     */
+    shiftText: string;
+    /** Label of the scale over the object. */
+    scaleLabel: string;
+    /** Inserted as {form}, one per stop of the scale, sculptural → functional. */
+    formSculptural: string;
+    formLeaningSculptural: string;
+    formBetween: string;
+    formLeaningFunctional: string;
+    formFunctional: string;
+  };
+  split: {
+    name: string;
+    /** The instruction on the button in the middle, before starting. */
+    instruction: string;
+    principle: string;
+    /** One rule per line (not shown on the screen). */
+    rules: string;
+    emptyText: string;
+    clickHint: string;
+    captureButton: string;
+    loadingLines: string;
+    /** Gemini: the abstracted version of one object, a black line drawing. Placeholder: {name} */
+    linePrompt: string;
+    /** Turns the strips into one object (Gemini). */
+    objectButton: string;
+    objectLoadingText: string;
+    keepButton: string;
+    againButton: string;
+    backButton: string;
+    /**
+     * Gemini: the strips become one object. Sent with the strips, then both objects (original photos).
+     * Placeholders: {nameA} {nameB} {strips} {removed} {cuts} {form} {output}
+     */
+    objectPrompt: string;
+    /** Inserted as {removed} when strips were taken out. Placeholder: {count} */
+    removedText: string;
+    /** Inserted as {cuts}, one per stop of the scale, visible seams → blended into one. */
+    cutsSeams: string;
+    cutsLeaningSeams: string;
+    cutsBetween: string;
+    cutsLeaningBlended: string;
+    cutsBlended: string;
+    /** Inserted as {output}: a photo of a real object, or a line drawing like the book's. */
+    outputPhoto: string;
+    outputLine: string;
+    /**
+     * Added when the scale moves on an object they see: the fourth image is that object.
+     * Placeholders: {from} (where it was) {step} (a step / a big step) {direction}
+     */
+    shiftText: string;
+    /** Label of the scale over the object. */
+    scaleLabel: string;
+    /** Inserted as {form}, one per stop of the scale, sculptural → functional. */
+    formSculptural: string;
+    formLeaningSculptural: string;
+    formBetween: string;
+    formLeaningFunctional: string;
+    formFunctional: string;
+  };
+  symbolicTransfer: {
+    name: string;
+    /** Background for Claude only; not shown to participants. */
+    inspiration: string;
+    /** The instruction on the button in the middle, before starting. */
+    instruction: string;
+    principle: string;
+    /** One rule per line (sent to Claude, not shown on the screen). */
+    rules: string;
+    loadingText: string;
+    /** In the middle, before the first version. */
+    chooseText: string;
+    /** Shown while not every object has a feature chosen. */
+    needText: string;
+    loadingImage: string;
+    functionLabel: string;
+    symbolicLabel: string;
+    aestheticLabel: string;
+    scaleLabel: string;
+    model: string;
+    effort: Effort;
+    /** Claude: features of both objects. Placeholders: {name} {inspiration} {principle} {rules} */
+    system: string;
+    /** Placeholders: {nameA} {nameB} */
+    userTemplate: string;
+    /**
+     * Gemini: one version. Sent with image 1 = object A, image 2 = object B, then the inspiration
+     * pictures (when on), then the current version. Placeholders: {neutral} {nameA}
+     * {nameB} {fromA} {fromB} {ceramic} {form} {references} {previous}
+     */
+    imagePrompt: string;
+    /** Inserted as {fromA} / {fromB} when nothing was taken from that object. */
+    nothingText: string;
+    /** Send a few pictures from mechanisms/Yantra di Terracotta to Gemini, as a reference for the spirit. */
+    sendInspiration: boolean;
+    /** Inserted as {references} when the inspiration pictures are sent. Placeholder: {images} */
+    referencesText: string;
+    /** Inserted as {previous} when the current version is sent as the last image. Placeholder: {changes} */
+    previousText: string;
+    /** Inserted as {neutral}, one per neutral object. */
+    neutralVase: string;
+    neutralBowl: string;
+    neutralCandlesticks: string;
+    /** Inserted as {ceramic}, one per choice. */
+    ceramicWhite: string;
+    ceramicTerracotta: string;
+    ceramicRed: string;
+    ceramicBlue: string;
+    ceramicBlack: string;
+    /** Inserted as {form}, one per stop of the scale, sculptural → functional. */
+    formSculptural: string;
+    formLeaningSculptural: string;
+    formBetween: string;
+    formLeaningFunctional: string;
+    formFunctional: string;
+  };
+  negotiation: {
+    name: string;
+    /** The instruction on the button in the middle, before starting. */
+    instruction: string;
+    principle: string;
+    /** One rule per line (sent to Claude, not shown on the screen). */
+    rules: string;
+    loadingText: string;
+    /** In the middle, before the first version. */
+    chooseText: string;
+    loadingImage: string;
+    /** Every slider back to the middle. */
+    resetAllButton: string;
+    addPlaceholder: string;
+    addButton: string;
+    addingText: string;
+    /** Shown while one adjustment is waiting to be generated. */
+    oneChangeText: string;
+    /** After the first version, only one quality may change before the next version. */
+    oneChange: boolean;
+    model: string;
+    effort: Effort;
+    /** Claude: the method, shared by both requests. Placeholders: {name} {principle} {rules} {axes} */
+    system: string;
+    /** Where both objects stand on the fixed qualities. Placeholders: {nameA} {nameB} */
+    userTemplate: string;
+    /** A quality the participants add. Placeholders: {quality} {nameA} {nameB} */
+    axisTemplate: string;
+    /** Gemini: one version. Image 1 = object A, image 2 = object B, then the current version. Placeholders: {nameA} {nameB} {balance} {previous} */
+    imagePrompt: string;
+    /** One per slider stop, from all B to all A. Placeholders: {nameA} {nameB} {poleA} {poleB} */
+    balance0: string;
+    balance1: string;
+    balance2: string;
+    balance3: string;
+    balance4: string;
+    /** Inserted as {previous} when the current version is sent as the last image. Placeholder: {changes} */
+    previousText: string;
   };
 }
 
@@ -406,7 +573,11 @@ Show the whole object, centred, on a plain light-grey seamless studio background
     emptyText: "The components of both objects will move here.",
     loadingText: "Breaking both objects into components…",
     clickHint: "Click the space to let chance rearrange the components",
-    captureButton: "Capture this configuration",
+    objectButton: "Make it an object",
+    objectLoadingText: "Turning the arrangement into one object…",
+    keepButton: "Keep this one",
+    againButton: "Again",
+    backButton: "Back to the box",
     model: "claude-opus-5-5",
     effort: "medium",
     decomposeSystem: `You decompose an identity object into components for a co-design game. The components of two objects are dropped together into a shared frame, where they move, collide and pile up by chance, forming new hybrid configurations.
@@ -422,6 +593,216 @@ For each component return:
 Nothing else: no other parts of the object, no person, no hands. Keep its real colours, material and pattern faithful to the photo.
 Centred, filling most of the frame, on a perfectly flat, uniform chroma-green background (#00FF00) with no shadow, no gradient and no floor. If the component itself is green, use a flat magenta background (#FF00FF) instead.
 Product photo, even soft light, sharp edges.`,
+    objectPrompt: `The first image is an arrangement of parts that fell together by chance. The parts come from two identity objects: the {nameA} (second image) and the {nameB} (third image).
+Turn this arrangement into ONE single, new, physical object that could really be made. It is not a flat layout: imagine it as a three-dimensional object.
+- Every part is attached to the object with real joints, seams, bindings, welds or fittings. Nothing lies loose, scattered or floating around it: the picture shows exactly one connected object and nothing else.
+- Let the overall composition, silhouette, direction and balance of the arrangement shape the object. You may use fewer copies of a part than in the arrangement, but use every kind of part, recognisable in its material, colour and pattern.
+{form}
+Show the whole object alone and complete, centred, on a plain light grey studio background with a soft shadow under it, even light, product photograph. No text, no people, no hands.`,
+    shiftText:
+      "The fourth image is the object made from this arrangement a moment ago, which was {from}. Start from that object and take {step} {direction}. Keep its parts and materials recognisable, but change its form, structure and purpose clearly: the difference from the fourth image must be obvious at first sight.",
+    scaleLabel: "More sculptural · more functional",
+    formSculptural:
+      "It is a sculpture: an expressive, autonomous form with no practical use. Keep the free angles and the tension of the arrangement; the joints may be bold and visible.",
+    formLeaningSculptural:
+      "It is mostly a sculpture, with only a hint of a possible use: something could rest on it, hang from it or be held by it.",
+    formBetween:
+      "It sits between sculpture and use: an object with a clear possible function that still reads first as an expressive form.",
+    formLeaningFunctional:
+      "It is mostly a usable object, for example a lamp, a vessel, a stand, a seat, a holder or a tool, whose form comes from the arrangement. Straighten and reorganise the parts only as much as needed for it to work.",
+    formFunctional:
+      "It is a fully functional everyday object that someone would use at home. Decide what it is from the parts and the arrangement, and reorganise the parts as needed so it clearly works, keeping every kind of part recognisable.",
+  },
+  split: {
+    name: "Split",
+    instruction: "Flip and combine",
+    principle: "Create a new identity object by combining selected features from two distinct objects.",
+    rules: `Select two identity objects.
+Exchange, and combine selected features from both objects.
+Assemble these features into a new configuration, allowing elements of both original identities to remain recognizable.`,
+    emptyText: "The components of both objects will move here.",
+    clickHint: "Click a strip to flip it · drag it sideways, or up and down to change the order",
+    captureButton: "Capture this combination",
+    loadingLines: "Drawing both objects as lines…",
+    linePrompt: `Redraw the {name} in this photo as a minimal line drawing, in the manner of Andrea Branzi's "little men book" illustrations: a few bold, smooth, continuous black lines of one even thickness, like a thick felt-tip marker, on pure white.
+Only outlines and the few lines that make the object recognisable. Simplify its pattern and ornament into a handful of simple strokes; leave out texture and small detail.
+No colour, no grey, no fills, no shading, no hatching, no shadow, no text. Pure black (#000000) on pure white (#FFFFFF).
+Show the whole object, upright and centred, filling most of the square, in the same position and proportions as in the photo.`,
+    objectButton: "Make it an object",
+    objectLoadingText: "Turning the strips into one object…",
+    keepButton: "Keep this one",
+    againButton: "Again",
+    backButton: "Back to the strips",
+    objectPrompt: `The first image is a collage made of horizontal strips. Two identity objects, the {nameA} (second image) and the {nameB} (third image), were drawn on the same square, the square was cut into strips, and each strip was flipped to show one object or the other, pushed sideways, or moved to another place in the order. From top to bottom the strips are: {strips}.{removed}
+Turn this collage into ONE single, new, physical object that could really be made: a three-dimensional object, not a flat picture of strips.
+- Keep the composition of the collage: its outline, its proportions, the order of the bands from top to bottom, and where bands stick out to the left or the right.
+- Every band keeps the features of the object it comes from, recognisable, as in the second and third images.
+- A band pushed sideways becomes a part that projects, cantilevers or is offset in the object.
+- Both identities must remain recognisable in the new object.
+{cuts}
+{form}
+{output}`,
+    removedText: " {count} strip(s) were taken out, so the remaining strips closed up: where something is missing, the object may have a gap, a narrowing or a missing part.",
+    cutsSeams:
+      "The cuts stay visible: the object is clearly built from horizontal layers, with real seams, joints or steps between the bands, as if assembled from slices of the two objects.",
+    cutsLeaningSeams: "The bands read as layers of one object, joined by visible but neat seams.",
+    cutsBetween: "The bands flow into each other, but the horizontal layering can still be read.",
+    cutsLeaningBlended: "The bands mostly merge into one continuous form; the layers are only hinted at.",
+    cutsBlended:
+      "The bands are blended into one seamless, continuous object; there are no visible cuts, only the mixture of the two identities.",
+    outputPhoto:
+      "Take the real materials, colours and patterns from the second and third images (photos), even where the collage is drawn as lines. Show the whole object alone and complete, centred, on a plain light grey studio background with a soft shadow under it, even light, product photograph. No text, no people, no hands.",
+    outputLine:
+      "IMPORTANT, this overrides what is said above about materials and colours: draw the new object as a minimal line drawing in the manner of Andrea Branzi's little men book, like the first image. A few bold, smooth, continuous black lines of one even thickness, like a thick felt-tip marker, on pure white. Each band's identity is carried only by its outline and a handful of simple strokes (for a pattern, two or three marks, never the whole pattern). No colour at all (no red, no silver), no grey, no fills, no shading, no hatching, no text. Pure black on pure white, centred, filling most of the square.",
+    shiftText:
+      "The fourth image is the object made from these strips a moment ago, which was {from}. Start from that object and take {step} {direction}. Keep its bands and the features of both identities recognisable, but change its form, structure and purpose clearly: the difference from the fourth image must be obvious at first sight.",
+    scaleLabel: "More sculptural · more functional",
+    formSculptural:
+      "It is a sculpture: an expressive, autonomous form with no practical use. Keep the tension of the layers and of the bands pushed out to the sides.",
+    formLeaningSculptural:
+      "It is mostly a sculpture, with only a hint of a possible use: something could rest on it, hang from it or be held by it.",
+    formBetween:
+      "It sits between sculpture and use: an object with a clear possible function that still reads first as an expressive form.",
+    formLeaningFunctional:
+      "It is mostly a usable object, for example a lamp, a vessel, a stand, a shelf, a seat or a holder, whose form comes from the layers. Straighten and reorganise the bands only as much as needed for it to work.",
+    formFunctional:
+      "It is a fully functional everyday object that someone would use at home. Decide what it is from the bands and their arrangement, and reorganise them as needed so it clearly works, keeping both identities recognisable.",
+  },
+  symbolicTransfer: {
+    name: "Symbolic Transfer",
+    instruction: "Transfer what it means",
+    inspiration: `Ettore Sottsass, Yantra di Terracotta (1969). With these works Sottsass aimed to transcend the rationalist philosophy of the Bauhaus, which conceived of design solely in terms of its purpose and failed to consider the needs of the human psyche and mind, through a new language and objects increasingly autonomous from the functions they were meant to perform. He looked for "coherent forms, colors, and techniques to create a modern and new space", because "if there was a point in making objects, it was that they helped people live": objects had to be "Bayer pills for headaches". Sottsass gave the designer a "therapeutic" role and his objects a magical, thaumaturgical dimension; his ceramics often take the form of totems, archetypal and archaic images that evoke ritual artifacts he met on his travels.
+The Yantra series takes its name from Indian religious tradition, in which each yantra (diagram, or mystical amulet) is unique and tied to a specific power or ritual. The series has 32 vases, bowls and ashtrays: oversized objects that transcend functional and "artistic" use and serve as symbolic objects. "In a room (as empty as possible), no more than one of these terracotta Yantras should be used. Otherwise, concentration dissolves and the Yantra becomes just another object in the room."`,
+    principle:
+      "Create hybrids by transferring the symbolic, spiritual, or cultural meaning of one object into another everyday object from a different cultural context.",
+    rules: `Select two identity objects from different cultural contexts.
+Identify in one object a symbolic, spiritual, or ritual meaning that can be translated into another object.
+Choose a second, everyday object to receive and embody this meaning in a new form.
+Explore how the symbolic qualities of the first object can be reinterpreted through the function, form, or presence of the second object.
+Materialize the hybrid as a neutral ceramic object, allowing the transferred meaning to emerge through the new combination rather than through the original materials.
+Develop an everyday object that carries a renewed symbolic or spiritual presence, while remaining open to interpretation.`,
+    loadingText: "Looking for what each object means…",
+    chooseText: "Choose what to take from each object, then the object below.",
+    needText: "Take at least one feature from each object.",
+    loadingImage: "Firing the ceramic…",
+    functionLabel: "Used for",
+    symbolicLabel: "Symbolic",
+    aestheticLabel: "Aesthetic",
+    scaleLabel: "Sculptural · functional",
+    model: "claude-opus-5-5",
+    effort: "medium",
+    system: `You help participants of a co-design workshop create hybrid objects, following one design method.
+
+Method: {name}
+Background: {inspiration}
+Design principle: {principle}
+Rules:
+{rules}
+
+You receive two identity objects, A and B, each as a cutout photo with its name. They come from different cultural contexts. In this method the participants take symbolic and aesthetic features from both identity objects and pour them into a neutral everyday object: a vase, a bowl or candlesticks. The hybrid is made as one neutral ceramic object.
+
+For each identity object return:
+- function: its everyday, practical use, 1–3 words, lowercase (e.g. "lighting", "head covering")
+- features: 3–4 of each kind:
+  - kind "symbolic": symbolic, spiritual, ritual or cultural meanings the object carries for the people who use it (e.g. for a Chanukah lamp "spreading light", "the miracle", "memory"; for a keffiyeh "protection", "belonging", "resistance").
+  - kind "aesthetic": distinctive aesthetic qualities of its form that could be translated into ceramic: silhouette, proportion, rhythm, repetition, symmetry, a gesture, an ornament reduced to relief (e.g. "row of eight lights", "filigree openwork", "checkered grid", "draping folds", "fringe").
+  For each feature:
+  - label: 1–3 words, lowercase
+  - text: one short sentence for the participants: what it is and where it comes from
+  - ceramic: 1–2 sentences in English for an image model: how this feature could live in a neutral, single-colour ceramic object, through its form, proportions, openings, relief, presence or the way it is used. Never by printing patterns or symbols on the surface.
+
+Be respectful and precise about each culture; do not invent meanings an object does not have. The hybrid should open interpretation rather than illustrate: the meaning emerges from the new combination, not from copied symbols, patterns or materials.`,
+    userTemplate: 'A is "{nameA}". B is "{nameB}". Find the features of both.',
+    imagePrompt: `Create one photograph of a neutral ceramic object: {neutral}, into which symbolic and aesthetic features of two identity objects from different cultures are poured.
+
+The first image is the {nameA}. From it, the object takes:
+{fromA}
+The second image is the {nameB}. From it, the object takes:
+{fromB}
+
+The object stays recognisable as {neutral}, and both sources can be felt in it, combined into one coherent form. The features live in its form, proportions, openings, relief, presence and the way it is used.
+The whole object is one neutral ceramic piece: {ceramic} Do not copy the original materials, colours or patterns of either object (no fabric, no metal, no printed pattern, no symbols drawn on the surface): the meaning emerges from the new combination, not from the original materials.
+{form}
+{references}{previous}
+Show the whole object alone, centred, on a plain light grey studio background with a soft shadow under it, even light, product photograph. No text, no people, no hands.`,
+    nothingText: "- nothing from this object",
+    sendInspiration: true,
+    referencesText:
+      "{images} show the Yantra di Terracotta ceramics by Ettore Sottsass (1969), only as a reference for their spirit: an archetypal, totemic, ritual presence in plain ceramic, with simple geometric relief. Do not copy their forms.\n",
+    previousText:
+      "The last image is the current version of this hybrid. The participants changed: {changes}. Make these changes clearly and visibly (the difference must be obvious when the two images are compared), and keep everything else as in the last image.\n",
+    neutralVase: "a vase",
+    neutralBowl: "a bowl",
+    neutralCandlesticks: "a pair of candlesticks (two matching pieces)",
+    ceramicWhite: "matte white clay, one colour only, no decoration.",
+    ceramicTerracotta: "natural unglazed terracotta, warm red-brown, one colour only, no decoration.",
+    ceramicRed: "one glossy red glaze over the whole object, one colour only, no decoration.",
+    ceramicBlue: "one glossy light-blue glaze over the whole object, one colour only, no decoration.",
+    ceramicBlack: "one deep glossy black glaze over the whole object, one colour only, no decoration.",
+    formSculptural:
+      "It is a totem: an autonomous, symbolic ceramic object with no practical use, a presence to concentrate on, like a yantra in an empty room. The everyday object is only evoked.",
+    formLeaningSculptural:
+      "It is mostly a symbolic object, oversized and totemic, with only a hint of the everyday object's use.",
+    formBetween:
+      "It sits between symbol and use: an oversized object that could still be used, but reads first as a symbolic presence.",
+    formLeaningFunctional:
+      "It is mostly a usable everyday object at its normal scale, with its symbolic presence clearly felt.",
+    formFunctional:
+      "It is a fully functional everyday object someone would use at home every day; the meaning lives quietly in how it is used and how it looks.",
+  },
+  negotiation: {
+    name: "Negotiation",
+    instruction: "Adjust the balance",
+    principle:
+      "Create different hybrids from the same two objects by deciding together how much each contributes to the hybrid’s form, material or use.",
+    rules: `Set a slider between two qualities, such as standing and hanging.
+Generate a hybrid. Agree on one adjustment and generate another. How could each version be used?`,
+    loadingText: "Mapping both objects, quality by quality…",
+    chooseText: "Move each slider toward one object or the other, then generate.",
+    loadingImage: "Balancing the hybrid…",
+    resetAllButton: "Reset all choices",
+    addPlaceholder: "Add a quality, e.g. sound",
+    addButton: "Add slider",
+    addingText: "Placing the objects on it…",
+    oneChangeText: "One adjustment at a time: generate it, or reset it.",
+    oneChange: true,
+    model: "claude-opus-5-5",
+    effort: "medium",
+    system: `You help participants of a co-design workshop create hybrid objects, following one design method.
+
+Method: {name}
+Design principle: {principle}
+Rules:
+{rules}
+
+You receive two identity objects, A and B, each as a cutout photo with its name. They come from different cultural contexts. The two participants negotiate their hybrid on sliders: each slider is one general quality, running from object B at one end to object A at the other. Moving a slider decides how much each object contributes to that quality of the hybrid.
+
+The fixed qualities, with what to look at for each:
+{axes}
+
+Describe what is really there, precisely and respectfully toward each culture; do not invent meanings an object does not have.`,
+    userTemplate: `A is "{nameA}". B is "{nameB}". For every fixed quality, describe where each object stands: its tendency on that quality, so the participants can see what they are negotiating.
+For each quality return key, and for A and for B:
+- label: 1–4 words, lowercase, concrete and different from the other object's (e.g. colour: "black-white check" / "polished gold"; users: "one wearer" / "the whole family"; placement: "draped on the body" / "standing on a sill")
+- detail: one sentence in English for an image model: exactly what this quality looks like in the object, so it can be carried into a hybrid.`,
+    axisTemplate: `A is "{nameA}". B is "{nameB}". The participants added a slider for the quality "{quality}". Describe where each object stands on it.
+Return:
+- label: the quality's name, 1–3 words, capitalised (keep the participants' word if it is clear)
+- A and B: label (1–4 words, lowercase, concrete, different from the other's) and detail (one sentence in English for an image model: what this quality is in the object). If the quality is absent from an object, say what that absence is (e.g. "silent").`,
+    imagePrompt: `Create one photograph of a single new hybrid object made from two identity objects from different cultures.
+The first image is the {nameA}. The second image is the {nameB}.
+The two participants negotiated how much each object contributes to every quality of the hybrid:
+{balance}
+Follow every balance closely: where a quality is taken from one object, it must clearly come from that object; where it is shared, both must be visible in it. The result is one coherent, believable object, not two objects side by side, and both sources stay recognisable.
+{previous}
+Show the whole object alone, centred, on a plain light grey studio background with a soft shadow under it, even light, product photograph. No text, no people, no hands.`,
+    balance0: "entirely from the {nameB}: {poleB}.",
+    balance1: "mostly from the {nameB}: {poleB}; with a clear trace of the {nameA}: {poleA}.",
+    balance2: "an even balance of both: {poleB} from the {nameB}, and {poleA} from the {nameA}.",
+    balance3: "mostly from the {nameA}: {poleA}; with a clear trace of the {nameB}: {poleB}.",
+    balance4: "entirely from the {nameA}: {poleA}.",
+    previousText:
+      "The last image is the current version of this hybrid. The participants agreed on one adjustment: {changes}. Make this change clearly and visibly (the difference must be obvious when the two images are compared), and keep everything else as in the last image.\n",
   },
 };
 

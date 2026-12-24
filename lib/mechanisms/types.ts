@@ -28,8 +28,9 @@ export interface ParamDef {
    * baseParts / donorFeatures: the stops come from the object analysis.
    * base: A or B.
    * count: a number between min and max.
+   * meanings: the stops are the source object's meanings (Method 4).
    */
-  kind: "fixed" | "baseParts" | "donorFeatures" | "base" | "count";
+  kind: "fixed" | "baseParts" | "donorFeatures" | "base" | "count" | "meanings";
   stops?: { label: string; prompt: string; icon?: string }[];
   /**
    * How it is shown: a list of choices (for things that are not "more or less" of something)
@@ -62,6 +63,8 @@ export interface Version {
   params: Params;
   idea: string;
   image?: string;
+  /** Method 2: the arrangement in the box that the object was made from. */
+  source?: string;
   error?: string;
 }
 
