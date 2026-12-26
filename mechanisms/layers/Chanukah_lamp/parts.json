@@ -1,0 +1,34 @@
+{
+  "parts": [
+    {
+      "name": "central filigree panel",
+      "look": "A tall narrow rectangular silver filigree panel with rounded shoulders, filled with spiralling wire scrolls, a heart-shaped loop and a flat eight-petalled flower at its middle, topped by a ring and round disc finial.",
+      "size": 0.65,
+      "file": "central_filigree_panel.png"
+    },
+    {
+      "name": "rectangular base tray",
+      "look": "A long low rectangular box of plain hammered greyish silver with a slightly raised rim, standing on small round ball feet at the corners.",
+      "size": 0.95,
+      "file": "rectangular_base_tray.png"
+    },
+    {
+      "name": "round disc finial",
+      "look": "A small flat circular silver disc with a dull, slightly domed hammered surface, like a little shield or coin.",
+      "size": 0.12,
+      "file": "round_disc_finial.png"
+    },
+    {
+      "name": "filigree petal rosette",
+      "look": "A flat eight-petalled silver flower with pointed, lightly textured petals radiating from a small round centre.",
+      "size": 0.12,
+      "file": "filigree_petal_rosette.png"
+    },
+    {
+      "name": "cylindrical oil cup",
+      "look": "A short open silver cylinder with a rolled rim and a plain, softly tarnished surface, used as an oil font.",
+      "size": 0.13,
+      "file": "cylindrical_oil_cup.png"
+    }
+  ]
+}

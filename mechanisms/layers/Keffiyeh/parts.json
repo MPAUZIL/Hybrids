@@ -1,0 +1,28 @@
+{
+  "parts": [
+    {
+      "name": "black agal cord",
+      "look": "A doubled ring of thick black twisted cord lying horizontally like two stacked bands across the top of the head.",
+      "size": 0.4,
+      "file": "black_agal_cord.png"
+    },
+    {
+      "name": "draped houndstooth front",
+      "look": "A large rounded, softly folded section of white cotton covered in a dense red houndstooth-like check pattern, gathered in ruffled folds over the face.",
+      "size": 0.55,
+      "file": "draped_houndstooth_front.png"
+    },
+    {
+      "name": "striped corner point",
+      "look": "A pointed triangular white fabric tip crossed by parallel red stripes forming a plaid-like grid with a bright red square where the stripes intersect.",
+      "size": 0.35,
+      "file": "striped_corner_point.png"
+    },
+    {
+      "name": "fishnet border band",
+      "look": "A diagonal strip of white cloth printed with rows of small red chevron-like fishnet motifs, framed by thin red stripes along each edge.",
+      "size": 0.5,
+      "file": "fishnet_border_band.png"
+    }
+  ]
+}

@@ -78,3 +78,6 @@ export interface Component {
   size: number;
   url: string;
 }
+
+/** Method 6: one part of an object, drawn flat like a print, as a transparent cutout. */
+export type FlatPart = Omit<Component, "count">;

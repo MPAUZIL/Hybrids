@@ -12,6 +12,9 @@ interface FieldDef {
   help?: string;
   kind: Kind;
   rows?: number;
+  /** For numbers; 1–12 when not given. */
+  min?: number;
+  max?: number;
 }
 
 interface SectionDef {
@@ -291,6 +294,47 @@ const SECTIONS: SectionDef[] = [
       { path: "negotiation.balance3", label: "Slider stop: leaning to Participant 1's object", kind: "textarea", rows: 2 },
       { path: "negotiation.balance4", label: "Slider stop: all Participant 1's object (right)", kind: "textarea", rows: 2 },
       { path: "negotiation.previousText", label: "Text for the current version (inserted as {previous})", kind: "textarea", rows: 3, help: "Placeholder: {changes}" },
+    ],
+  },
+  {
+    id: "plusMinus",
+    title: "Method 6: Plus and Minus",
+    intro: "The shared screen at /mechanisms/plus-and-minus. After Munari and Belgrano's game Più e meno: Claude finds 3–5 parts in each object and Gemini draws each one flat, like a print. This happens once per object: the result is kept in mechanisms/layers/<object>/ (delete that folder to make the parts again). The parts lie on see-through sheets beside a shared pile; so does a sheet with the complete object. The pair drags copies of the sheets in, as many as they like, turns and resizes them, changes their order and takes them out. “Make it an object” sends the pile to Gemini.",
+    fields: [
+      { path: "plusMinus.name", label: "Name", kind: "text" },
+      { path: "plusMinus.instruction", label: "Instruction on the start button", kind: "text" },
+      { path: "plusMinus.principle", label: "Design principle (shown at the top)", kind: "textarea", rows: 2 },
+      { path: "plusMinus.loadingText", label: "Loading: making the sheets", kind: "text" },
+      { path: "plusMinus.emptyText", label: "Text in the middle while the pile is empty", kind: "text" },
+      { path: "plusMinus.clickHint", label: "Hint under the pile", kind: "text" },
+      { path: "plusMinus.needText", label: "Hint: a sheet from each object is needed", kind: "text" },
+      { path: "plusMinus.fullText", label: "Hint: the pile is full (20 sheets)", kind: "text" },
+      { path: "plusMinus.clearButton", label: "Button: clear the pile", kind: "text" },
+      { path: "plusMinus.restoreButton", label: "Button: bring the cleared pile back", kind: "text" },
+      { path: "plusMinus.opacity", label: "How opaque the parts are (%)", kind: "number", min: 20, max: 100, help: "20–100. 100 = not see-through. The sheets on screen and the picture sent to Gemini both use it." },
+      { path: "plusMinus.objectButton", label: "Button: turn the pile into an object", kind: "text" },
+      { path: "plusMinus.objectLoadingText", label: "Loading: making the object", kind: "text" },
+      { path: "plusMinus.keepButton", label: "Button: keep the object", kind: "text" },
+      { path: "plusMinus.againButton", label: "Button: again", kind: "text" },
+      { path: "plusMinus.backButton", label: "Button: back to the layers", kind: "text" },
+      { path: "plusMinus.useQuestion", label: "Question before a functional object is made", kind: "text" },
+      { path: "plusMinus.usesLoading", label: "Loading: ideas for a use", kind: "text" },
+      { path: "plusMinus.usePlaceholder", label: "Placeholder: write your own use", kind: "text" },
+      { path: "plusMinus.useOwnButton", label: "Button: use what was written", kind: "text" },
+      { path: "plusMinus.surpriseButton", label: "Button: leave the use to Gemini", kind: "text" },
+      { path: "plusMinus.model", label: "Claude model", kind: "claudeModel" },
+      { path: "plusMinus.effort", label: "Effort", kind: "effort" },
+      { path: "plusMinus.partsSystem", label: "System prompt: parts of one object", kind: "code", rows: 14, help: "Placeholder: {name}. Claude returns for each part: name, look (for Gemini) and size (relative to the object)." },
+      { path: "plusMinus.partPrompt", label: "Gemini prompt: one flat part", kind: "code", rows: 8, help: "Sent with the object's cutout. Placeholders: {objectName} {part} {look}" },
+      { path: "plusMinus.objectPrompt", label: "Gemini prompt: the pile becomes one object", kind: "code", rows: 16, help: "Sent with image 1 = the pile, then each different sheet in it once, from top to bottom. A whole object is sent only when its sheet is in the pile, so that what was left out stays out. Placeholders: {nameA} {nameB} {layers} (top to bottom) {counts} (how many of each) {form} (one of the five texts below)" },
+      { path: "plusMinus.usesSystem", label: "System prompt: three ideas for a use", kind: "code", rows: 14, help: "Sent with a picture of the pile and the list of its layers. Placeholders: {nameA} {nameB}. Claude returns three short phrases, once per pile." },
+      { path: "plusMinus.useText", label: "Text for the chosen use", kind: "textarea", rows: 2, help: "Added to scale texts 4 and 5 when the pair chose or wrote a use. Placeholder: {use}" },
+      { path: "plusMinus.scaleLabel", label: "Label of the scale over the object", kind: "text" },
+      { path: "plusMinus.formSculptural", label: "Scale: sculptural (inserted as {form})", kind: "textarea", rows: 2 },
+      { path: "plusMinus.formLeaningSculptural", label: "Scale: leaning sculptural", kind: "textarea", rows: 2 },
+      { path: "plusMinus.formBetween", label: "Scale: between (the first object is made here)", kind: "textarea", rows: 2 },
+      { path: "plusMinus.formLeaningFunctional", label: "Scale: leaning functional", kind: "textarea", rows: 2 },
+      { path: "plusMinus.formFunctional", label: "Scale: functional", kind: "textarea", rows: 2 },
     ],
   },
   {
@@ -680,7 +724,7 @@ function FieldInput({
       );
     case "number":
       return (
-        <input id={f.path} type="number" min={1} max={12} value={Number(value)} onChange={(e) => set(Number(e.target.value))} />
+        <input id={f.path} type="number" min={f.min ?? 1} max={f.max ?? 12} value={Number(value)} onChange={(e) => set(Number(e.target.value))} />
       );
     case "checkbox":
       return (

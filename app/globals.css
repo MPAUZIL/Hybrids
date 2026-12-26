@@ -230,7 +230,8 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 
 .cl-work{display:flex;flex-direction:column;gap:10px;padding:12px 16px;min-height:0;min-width:0;position:relative}
 .cl-title{display:flex;align-items:baseline;gap:12px;min-width:0}
-.cl-title h2{font-size:26px;color:var(--mix);line-height:1}
+.cl-title h2{font-size:26px;color:var(--mix);line-height:1;white-space:nowrap}
+.cl-title .label{white-space:nowrap}
 .cl-title p{margin:0;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cl-error{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:10;max-width:70%;cursor:pointer;margin:0}
 
@@ -473,6 +474,64 @@ a.cl-thumb{display:block}
   .cl-sliders{height:auto;grid-template-columns:1fr}
   .cl-desk{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:190px}.cl-desk-divider{display:none}
 }
+
+/* Method 6: Plus and Minus — see-through sheets on both sides of a shared pile */
+.pm-table{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:var(--radius);background:#dfe4e0;touch-action:none;user-select:none}
+.pm-tray{position:absolute;top:0;bottom:0;padding:8px 12px;color:#33403a;display:flex;align-items:baseline;gap:8px;pointer-events:none}
+.pm-tray.B{--c:#4d7c0f;left:0} .pm-tray.A{--c:#047857;right:0}
+.pm-tray small{color:var(--c);font-weight:600;line-height:1.2;white-space:nowrap}
+.pm-tray b{font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-zone{position:absolute;top:0;bottom:0;background:#f3f5f3;border:2px dashed #b4beb7;border-width:0 2px;display:grid;place-items:center;pointer-events:none}
+.pm-zone.open{border-color:var(--mix)}
+.pm-zone p{color:#5c6a62;font-size:16px}
+.pm-sheet{position:absolute;cursor:grab;border:1px solid #33403a66;border-radius:3px;background:#ffffff1a;box-shadow:0 1px 3px #0002;transition:left .3s ease,top .3s ease,width .3s ease,height .3s ease,padding .3s ease,transform .2s ease}
+.pm-sheet img{width:100%;height:100%;display:block;pointer-events:none}
+.pm-sheet:hover{border-color:#1d2a22}
+.pm-sheet:focus-visible{outline:2px solid var(--mix);outline-offset:2px}
+.pm-sheet.A{--c:#047857} .pm-sheet.B{--c:#4d7c0f}
+.pm-sheet.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
+.pm-sheet.held{cursor:grabbing;box-shadow:0 8px 18px #0004;transition:width .15s ease,height .15s ease,padding .15s ease}
+.pm-outline{position:absolute;z-index:250;pointer-events:none;border:2px solid var(--c);border-radius:3px}
+.pm-outline.A{--c:#047857} .pm-outline.B{--c:#4d7c0f}
+.pm-turn{position:absolute;left:50%;top:-30px;margin-left:-12px;width:24px;height:24px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1;cursor:grab;pointer-events:auto;touch-action:none}
+.pm-turn.below{top:auto;bottom:-30px}
+.pm-size{position:absolute;width:18px;height:18px;border-radius:4px;background:#fff;border:3px solid var(--c);cursor:nwse-resize;pointer-events:auto;touch-action:none}
+.pm-size.c0,.pm-size.c1{top:-9px} .pm-size.c2,.pm-size.c3{bottom:-9px} .pm-size.c0,.pm-size.c3{left:-9px} .pm-size.c1,.pm-size.c2{right:-9px}
+.pm-size.c1,.pm-size.c3{cursor:nesw-resize}
+.pm-hint{z-index:240}
+.pm-result{z-index:300}
+.pm-result .so-result-form{max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:1}
+.pm-result .so-scale button.next{border-color:var(--mix);box-shadow:0 0 0 1px var(--mix)}
+.pm-ask{position:absolute;inset:0;z-index:2;overflow-y:auto;background:#f3f5f3f0;color:#1d2a22;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:14px 20px}
+.pm-ask h3{font-size:22px}
+.pm-ask-close{position:absolute;top:8px;right:10px;width:30px;height:30px;border:0;background:none;color:#47524a;font-size:22px;line-height:1}
+.pm-uses{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:38px}
+.pm-uses button{background:#fff;border:1px solid #9aa39c;border-radius:99px;padding:7px 16px;color:#1d2a22;font-size:14px}
+.pm-uses button:hover,.pm-uses button.on{border-color:#047857;box-shadow:0 0 0 1px #047857}
+.pm-uses-loading{display:flex;align-items:center;gap:8px;color:#47524a;font-size:14px}
+.pm-uses-loading .spinner{border-color:#c9cfca;border-top-color:var(--mix)}
+.pm-ask form{display:flex;gap:8px;width:100%;max-width:500px}
+.pm-ask input{flex:1;min-width:0;background:#fff;color:#1d2a22;border-color:#9aa39c;padding:7px 12px}
+.pm-ask form button{padding:7px 14px;white-space:nowrap}
+.pm-ask .ghost{color:#1d2a22;border-color:#9aa39c}
+.pm-desk{grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px}
+.pm-layers-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pm-layers .pm-layers-head .link{width:auto;display:inline;background:none;border:0;padding:0;font-size:12px;white-space:nowrap}
+.pm-desk .pc-label{height:auto;margin-bottom:8px;font-size:12px}
+.pm-desk .pc-label::first-letter{text-transform:uppercase}
+.pm-layers{min-width:0;min-height:0;display:flex;flex-direction:column}
+.pm-layers ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto;align-content:flex-start}
+.pm-layers button{width:86px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px;color:var(--muted);display:flex;flex-direction:column;gap:3px;align-items:center}
+.pm-layers button.A{--c:var(--a)} .pm-layers button.B{--c:var(--b)}
+.pm-layers button.on,.pm-layers button:hover:not(:disabled){border-color:var(--c);color:var(--ink)}
+.pm-layers img{width:100%;height:42px;object-fit:contain;background:#f3f5f3;border-radius:5px;padding:2px}
+.pm-layers span{font-size:11px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-tool-row{display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.pm-tool-row button{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink);font-size:12.5px;text-align:left;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.pm-tool-row button:hover:not(:disabled){border-color:var(--mix)}
+.pm-tool-row button:disabled{opacity:.4;cursor:default}
+.pm-tool-row i{font-style:normal;width:14px;text-align:center}
+@media (max-width:1000px),(max-height:640px){.pm-table{flex:none;height:60vh;min-height:360px}.pm-desk{grid-template-columns:1fr;grid-auto-rows:auto}}
 
 /* Steps 5–7: upload is the main option; gallery and web search open only on request */
 .pa-option.main{border:2px solid var(--mix);padding:18px}

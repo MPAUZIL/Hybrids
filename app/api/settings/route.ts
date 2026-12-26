@@ -27,6 +27,9 @@ export async function GET(req: Request) {
       negotiation: (({ name, principle, instruction, loadingText, chooseText, loadingImage, resetAllButton, addPlaceholder, addButton, addingText, oneChangeText, oneChange }) => ({
         name, principle, instruction, loadingText, chooseText, loadingImage, resetAllButton, addPlaceholder, addButton, addingText, oneChangeText, oneChange,
       }))(s.negotiation),
+      plusMinus: (({ name, principle, instruction, loadingText, emptyText, clickHint, needText, fullText, clearButton, restoreButton, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel, useQuestion, usesLoading, usePlaceholder, useOwnButton, surpriseButton, opacity }) => ({
+        name, principle, instruction, loadingText, emptyText, clickHint, needText, fullText, clearButton, restoreButton, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel, useQuestion, usesLoading, usePlaceholder, useOwnButton, surpriseButton, opacity,
+      }))(s.plusMinus),
     });
   }
   if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });

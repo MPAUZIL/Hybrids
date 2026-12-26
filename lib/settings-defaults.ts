@@ -352,6 +352,55 @@ export interface Settings {
     /** Inserted as {previous} when the current version is sent as the last image. Placeholder: {changes} */
     previousText: string;
   };
+  /** Method 6: Plus and Minus. */
+  plusMinus: {
+    name: string;
+    /** The instruction on the button in the middle, before starting. */
+    instruction: string;
+    principle: string;
+    loadingText: string;
+    /** Shown in the middle while the pile is empty. */
+    emptyText: string;
+    clickHint: string;
+    needText: string;
+    /** Shown when the pile holds as many sheets as it can. */
+    fullText: string;
+    clearButton: string;
+    /** Takes the place of clearButton right after clearing. */
+    restoreButton: string;
+    objectButton: string;
+    objectLoadingText: string;
+    keepButton: string;
+    againButton: string;
+    backButton: string;
+    scaleLabel: string;
+    /** Asked before a functional object is made. */
+    useQuestion: string;
+    usesLoading: string;
+    usePlaceholder: string;
+    useOwnButton: string;
+    /** Leaves the use to Gemini. */
+    surpriseButton: string;
+    /** How opaque a part is on its sheet, in % (100 = not see-through). */
+    opacity: number;
+    model: string;
+    effort: Effort;
+    /** Claude: find 3–5 parts of one object. Placeholder: {name} */
+    partsSystem: string;
+    /** Claude: suggest three uses for the pile. Placeholders: {nameA} {nameB} */
+    usesSystem: string;
+    /** Added to the two functional texts when the pair chose a use. Placeholder: {use} */
+    useText: string;
+    /** Gemini: draw one part flat on a key colour. Placeholders: {objectName} {part} {look} */
+    partPrompt: string;
+    /** Gemini: the pile becomes one object. Sent with the pile, then each part in it. Placeholders: {nameA} {nameB} {layers} {counts} {form} */
+    objectPrompt: string;
+    formSculptural: string;
+    formLeaningSculptural: string;
+    formBetween: string;
+    formLeaningFunctional: string;
+    formFunctional: string;
+  };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -812,6 +861,78 @@ Show the whole object alone, centred, on a plain light grey studio background wi
     balance4: "entirely from the {nameA}: {poleA}.",
     previousText:
       "The last image is the current version of this hybrid. The participants agreed on one adjustment: {changes}. Make this change clearly and visibly (the difference must be obvious when the two images are compared), and keep everything else as in the last image.\n",
+  },
+  plusMinus: {
+    name: "Plus and Minus",
+    instruction: "Layer and reveal",
+    principle:
+      "Flatten both objects into semi-transparent layers, and play with adding, removing and reordering them until a hybrid object appears.",
+    loadingText: "Flattening both objects into transparent sheets…",
+    emptyText: "Drag sheets here from both sides",
+    clickHint: "Drag a sheet in as many times as you like · click it to turn, resize or change its layer",
+    needText: "Use at least one sheet from each object",
+    fullText: "The pile is full: take a sheet out to add another",
+    clearButton: "Clear the pile",
+    restoreButton: "Bring the pile back",
+    objectButton: "Make it an object",
+    objectLoadingText: "Turning the layers into one object…",
+    keepButton: "Keep this one",
+    againButton: "Again",
+    backButton: "Back to the layers",
+    scaleLabel: "More sculptural · more functional",
+    useQuestion: "What is it for?",
+    usesLoading: "Looking for ideas…",
+    usePlaceholder: "Or write your own",
+    useOwnButton: "Use this",
+    surpriseButton: "Surprise us",
+    opacity: 70,
+    model: "claude-opus-5-5",
+    effort: "medium",
+    partsSystem: `You take an identity object apart for a co-design game inspired by Bruno Munari and Giovanni Belgrano's "Più e meno": every part is printed on its own transparent sheet, and players stack and remove sheets from two objects until a hybrid object appears.
+
+Look at the cutout photo of the object "{name}". Return 3–5 parts that together carry the object's identity. Choose parts that are clearly different from each other in silhouette, and that stay readable when they are flattened and seen through one another: structural elements, ornaments, a piece of the pattern or material. Each part is one connected piece that could be cut out of the object. No part may be the whole object, or nearly the whole object: when most of the object is one body, take a section of it. No part may contain another part you return. One or two parts should be large (size 0.5–0.8), the others smaller.
+
+For each part return:
+- name: 1–4 words, lowercase
+- look: one English sentence describing exactly what the part looks like (shape, material, colour, texture, pattern), as seen in the photo
+- size: the part's longest side relative to the whole object, between 0.1 and 1`,
+    usesSystem: `Two participants of a co-design workshop, from two communities, stacked see-through layers taken from two identity objects, a {nameA} and a {nameB}, into one composition. It will become one new, useful object for the shared life of both communities. They now choose what it is for, and you give them ideas to talk about.
+
+Look at the composition and suggest exactly three uses.
+- Each use grows out of what is really in the composition: its shapes, materials, sizes, repeats and overlaps. It must be possible to build it from these parts.
+- The three are clearly different from each other: different kinds of objects, situations or places.
+- At least two are for something people of both communities could do together or for each other.
+- Do not simply repeat what the {nameA} or the {nameB} is used for now.
+- Be respectful of the meaning both objects have for their communities: nothing that degrades, mocks or trivialises them, and no use of religious or national symbols that either community could find offensive.
+
+Write each use as a short, concrete phrase in plain English of at most 8 words, starting with "a" or "an", for example "a lantern for a shared doorway". No explanations.`,
+    useText:
+      "The two people decided what it is for: {use}. The object must clearly be exactly that and really work for it; do not choose another use. This comes before the exact positions in the composition: turn, tilt and move the parts as far as the use needs (a surface that holds things lies flat, an opening faces the way it is used), and keep their order and overlaps where possible. Show it from an angle where the use is easy to see.",
+    partPrompt: `From the {objectName} in this photo, make a flat two-dimensional image of ONLY this one part, alone and complete: {part}. {look}
+Show it completely flat, like a screen print or a paper cut-out: a straight front elevation (or a straight top view for something that lies flat), as if pressed between two sheets of glass. No perspective and no three-quarter view: a round rim seen from the side is a straight line, never an ellipse, and no inside or top surface is visible. Cloth lies spread out flat, not draped, folded or worn. No thickness, no shadow, no shading that suggests volume. Keep a clear, simple silhouette.
+Keep the part's real colours, pattern and material texture faithful to the photo.
+Nothing else: no other parts of the object, no person, no hands, no text, no frame.
+Centred, filling most of the image, on a perfectly flat, uniform chroma-green background (#00FF00) with no gradient. If the part itself is green, use a flat magenta background (#FF00FF) instead. Sharp edges.`,
+    objectPrompt: `The first image is a composition of flat, semi-transparent layers that two people stacked on top of each other. Each layer shows one part taken from an identity object, the {nameA} or the {nameB}, or a complete object. From the top of the pile to the bottom the layers are: {layers}. The images after the first show each different part in this list once, in the order they first appear, not see-through, so you can see their materials, colours and patterns.
+Turn this composition into ONE single, new, physical object that could really be made: a three-dimensional object, not a flat collage.
+- Keep the composition: its overall silhouette, the position, direction and relative size of the parts, and where they overlap. A part that was enlarged or made small in the composition is large or small in the object too.
+- Repeated parts are repeated on purpose. The finished object contains exactly: {counts}. Count them before you finish: every copy is separately visible in the picture, none is merged, hidden or left out.
+- The order of the layers matters. What is on top of the pile is at the front or outside of the object; what is lower is behind or inside it, and shows through, between or around the parts in front (through openings, open work, mesh, glass or thin cloth).
+- Use every part in the list, recognisable in its material, colour and pattern, and ONLY these parts. The two people chose what to leave out: unless the list says "the complete" object, do not rebuild the complete {nameA} or {nameB}, and do not add other parts of them that are not in the list. Only add what is needed to join the parts.
+- Every part is attached with real joints, seams, bindings or fittings. Nothing floats or lies loose.
+- Both identities must remain recognisable in the new object.
+{form}
+Show the whole object alone and complete, centred, on a plain light grey studio background with a soft shadow under it, even light, product photograph. No text, no people, no hands.`,
+    formSculptural:
+      "It is a sculpture: an expressive, autonomous form with no practical use. Keep the free angles and the play of overlapping layers.",
+    formLeaningSculptural:
+      "It is mostly a sculpture, with only a hint of a possible use: something could rest on it, hang from it or be held by it.",
+    formBetween:
+      "It sits between sculpture and use: an object with a clear possible function that still reads first as an expressive form.",
+    formLeaningFunctional:
+      "It is mostly a usable object, for example a lamp, a screen, a vessel, a stand, a holder or something worn, whose form comes from the layers. Straighten and reorganise the parts only as much as needed for it to work.",
+    formFunctional:
+      "It is a fully functional everyday object that someone would use at home. Decide what it is from the parts and their layers, and reorganise them as needed so it clearly works, keeping both identities recognisable.",
   },
 };
 
