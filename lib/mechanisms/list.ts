@@ -6,5 +6,6 @@ export const METHODS: { n: number; name: string; href?: string }[] = [
   { n: 4, name: "Symbolic Transfer", href: "/mechanisms/symbolic-transfer" },
   { n: 5, name: "Negotiation", href: "/mechanisms/negotiation" },
   { n: 6, name: "Plus and Minus", href: "/mechanisms/plus-and-minus" },
-  ...Array.from({ length: 4 }, (_, i) => ({ n: i + 7, name: "" })),
+  { n: 7, name: "Side by Side", href: "/mechanisms/side-by-side" },
+  ...Array.from({ length: 3 }, (_, i) => ({ n: i + 8, name: "" })),
 ];

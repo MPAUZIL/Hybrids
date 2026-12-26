@@ -531,6 +531,54 @@ a.cl-thumb{display:block}
 .pm-tool-row button:hover:not(:disabled){border-color:var(--mix)}
 .pm-tool-row button:disabled{opacity:.4;cursor:default}
 .pm-tool-row i{font-style:normal;width:14px;text-align:center}
+/* Method 7: Side by Side */
+.sbs .cl-grid{grid-template-columns:minmax(0,1fr) minmax(0,3.6fr) minmax(0,1fr)}
+.sbs-cards{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sbs-cards.many{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sbs-card{position:relative;min-height:0;min-width:0;background:var(--surface);border:2px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.sbs-card:has(>button:hover:not(:disabled)){border-color:var(--mix)}
+.sbs-card>button:not(.primary){flex:1;min-height:0;display:flex;flex-direction:column;background:none;border:0;padding:0;color:var(--ink);text-align:left}
+.sbs-card>button:disabled{cursor:default}
+.sbs-card .mx-img{flex:1;min-height:0;width:100%;aspect-ratio:auto}
+.sbs-words{flex:none;display:flex;flex-direction:column;gap:2px;padding:7px 11px 9px;min-width:0}
+.sbs-words b{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:16px;line-height:1.2;color:var(--mix)}
+.sbs-label{font-size:11px;line-height:1.3;color:var(--muted)}
+.sbs-for{font-size:13px;line-height:1.35}
+.sbs-added{font-size:11px;line-height:1.3;color:var(--muted)}
+.sbs-error{position:absolute;left:0;right:0;top:0;background:#e9ece9}
+.sbs-own{padding:12px;gap:8px;border-style:dashed}
+.sbs-own textarea{flex:1;min-height:0;resize:none;font-size:14px}
+.sbs-own .primary{align-self:flex-end;padding:7px 18px}
+.sbs-own .loading{flex:1;justify-content:center}
+.sbs-current{flex:1;min-height:0;display:flex;background:var(--surface);border:2px solid var(--mix);border-radius:var(--radius);overflow:hidden}
+.sbs-current .mx-img{height:100%;aspect-ratio:1;flex:0 1 auto;min-width:0}
+.sbs-current .mx-img.busy img{opacity:.3;filter:grayscale(.4)}
+.sbs-current .mx-img .loading{position:relative}
+.sbs-current .sbs-words{flex:1 1 200px;justify-content:center;gap:8px;padding:16px 20px;overflow-y:auto}
+.sbs-current .sbs-words b{font-size:24px}
+.sbs-current .sbs-for{font-size:16px;line-height:1.45}
+.sbs-current .sbs-label,.sbs-current .sbs-added{font-size:12.5px}
+.sbs-all{flex:none;align-self:center;font-size:12.5px;padding:6px 12px;margin-right:6px}
+.sbs .cl-strip{align-items:center;overflow:hidden}
+.sbs .cl-thumb{flex:0 1 84px;min-width:0;height:auto;aspect-ratio:1}
+.sbs-desk{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:24px;min-height:0}
+.sbs-sliders{display:flex;flex-direction:column;justify-content:space-between;min-height:0}
+.sbs-desk .pc-label{height:auto;font-size:12.5px;margin-bottom:4px}
+.sbs-desk .pc-choices{gap:5px}
+.sbs-desk .pc-choices button{font-size:13px;padding:6px 11px;white-space:normal}
+.sbs-slider input{display:block;width:100%;height:18px;margin:0;padding:0;border:0;background:none;accent-color:var(--mix)}
+.sbs-ends{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:1.3;color:var(--muted)}
+.sbs-ends span:last-child{text-align:right}
+.sbs-desk .changed .pc-label{color:var(--mix)}
+.sbs-note{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;color:var(--muted)}
+.sbs-redraw{align-self:flex-start;margin-top:6px;font-size:13px;padding:6px 12px}
+.sbs-finish{color:var(--muted);font-size:12px;line-height:1.35}
+.sbs-round{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600}
+.sbs-round span{display:flex;gap:5px}
+.sbs-round i{width:11px;height:11px;border-radius:50%;border:2px solid var(--line)}
+.sbs-round i.now{border-color:var(--mix)} .sbs-round i.done{border-color:var(--mix);background:var(--mix)}
+.sbs .cl-name small{font-size:11px;line-height:1.3;color:var(--muted)}
+@media (max-width:1000px),(max-height:640px){.sbs .cl-grid{grid-template-columns:1fr 1fr}.sbs-desk{grid-template-columns:1fr}.sbs-cards{grid-auto-rows:300px;grid-template-rows:none}}
 @media (max-width:1000px),(max-height:640px){.pm-table{flex:none;height:60vh;min-height:360px}.pm-desk{grid-template-columns:1fr;grid-auto-rows:auto}}
 
 /* Steps 5–7: upload is the main option; gallery and web search open only on request */

@@ -30,6 +30,9 @@ export async function GET(req: Request) {
       plusMinus: (({ name, principle, instruction, loadingText, emptyText, clickHint, needText, fullText, clearButton, restoreButton, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel, useQuestion, usesLoading, usePlaceholder, useOwnButton, surpriseButton, opacity }) => ({
         name, principle, instruction, loadingText, emptyText, clickHint, needText, fullText, clearButton, restoreButton, objectButton, objectLoadingText, keepButton, againButton, backButton, scaleLabel, useQuestion, usesLoading, usePlaceholder, useOwnButton, surpriseButton, opacity,
       }))(s.plusMinus),
+      sideBySide: (({ name, instruction, principle, loadingText, loadingImage, chooseText, extendLabel, newLabel, ownLabel, ownPlaceholder, ownButton, ownCount, addedLabel, allButton, dialsLoading, updateButton, updatingText, roundText, roundsDoneText, redrawButton, approveHint, approveButton, nameHint }) => ({
+        name, instruction, principle, loadingText, loadingImage, chooseText, extendLabel, newLabel, ownLabel, ownPlaceholder, ownButton, ownCount, addedLabel, allButton, dialsLoading, updateButton, updatingText, roundText, roundsDoneText, redrawButton, approveHint, approveButton, nameHint,
+      }))(s.sideBySide),
     });
   }
   if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });
