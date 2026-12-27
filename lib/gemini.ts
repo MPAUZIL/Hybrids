@@ -25,7 +25,7 @@ export const dataUrlToInline = (dataUrl: string): InlineImage => {
 };
 
 /** One Gemini image call: text + reference images in, one image (data URL) out. */
-export async function generateImage(opts: { text: string; images?: InlineImage[]; aspectRatio?: string }): Promise<string> {
+export async function generateImage(opts: { text: string; images?: InlineImage[]; aspectRatio?: string; /** Gives up after this time. */ timeoutMs?: number }): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new GeminiError("GEMINI_API_KEY is missing. Add it to .env.local and restart the server.", 500);
   const { image: cfg } = await loadSettings();
@@ -48,6 +48,7 @@ export async function generateImage(opts: { text: string; images?: InlineImage[]
           ...(aspectRatio && { imageConfig: { aspectRatio } }),
         },
       }),
+      ...(opts.timeoutMs && { signal: AbortSignal.timeout(opts.timeoutMs) }),
     },
   );
   const j = await r.json().catch(() => ({}));

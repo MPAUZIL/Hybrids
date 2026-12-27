@@ -6,6 +6,8 @@ import { DATA_DIR, listProjectNumbers, readProject, updateProject } from "../pha
 import { PHASE_B_STEPS, STAGE_STEP, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
 import type { Settings } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
+import { b4View } from "./storyboard";
+import type { B4View } from "./types";
 
 const FILE = path.join(DATA_DIR, "shared-screen.json");
 
@@ -43,6 +45,8 @@ export interface ScreenState {
    */
   mode: "idle" | "phaseA" | PhaseBStep | "after";
   participants: ScreenParticipant[];
+  /** Only in step B4. */
+  b4?: B4View;
   t: Settings["phaseB"];
 }
 
@@ -83,13 +87,14 @@ export async function screenState(): Promise<ScreenState> {
       pr.phaseB.steps[step] ??= { startedAt: new Date().toISOString() };
     });
   }
-  return { project: n, mode: step, participants, t };
+  return { project: n, mode: step, participants, t, ...(step === "B4" && { b4: b4View(n, project) }) };
 }
 
 export class ScreenError extends Error {}
 
-/** The pair confirmed the end of a Phase B step on the shared screen. */
+/** The pair confirmed the end of step B1 or B2 on the shared screen (B4 ends when the storyboard is approved). */
 export async function completeStep(n: number, step: PhaseBStep) {
+  if (step === "B4") throw new ScreenError("Approve the storyboard to finish this step.");
   await updateProject(n, (pr) => {
     if (!pr.participants.every((p) => p.phaseACompleted)) throw new ScreenError("Phase B hasn't started yet.");
     if (currentStep(pr) !== step) throw new ScreenError("This step is already finished.");

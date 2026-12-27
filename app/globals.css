@@ -670,3 +670,60 @@ a.cl-thumb{display:block}
 .pb-reading h2{font-size:44px;margin:0 0 6px}
 .pb-reading p{font-size:24px;line-height:1.55;margin:0;color:var(--ink)}
 .pb-reading .pb-question{font-size:28px;font-weight:600;line-height:1.45;border-left:4px solid var(--mix);padding-left:20px;margin-top:8px}
+
+/* B4: the storyboard */
+.sb{--gap:14px}
+.sb .pb-step-head h2{font-size:34px;margin-bottom:4px}
+.sb .pb-step-head p{font-size:19px}
+.sb-ask{flex:1;display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:28px;align-items:start}
+.sb-hybrid{margin:0;display:flex;flex-direction:column;gap:8px;text-align:center}
+.sb-hybrid img{width:100%;max-height:40vh;object-fit:contain;border-radius:12px}
+.sb-hybrid figcaption{font:600 18px/1.3 Fraunces,Georgia,serif}
+.sb-questions{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.sb-q{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.sb-q.open{border-color:var(--mix)}
+.sb-q>label{font:600 20px/1.3 Fraunces,Georgia,serif}
+.sb textarea{font-size:17px;line-height:1.4;min-height:0;background:var(--bg)}
+.sb textarea:disabled{opacity:.65}
+.sb-follow{display:flex;flex-direction:column;gap:6px;border-inline-start:3px solid var(--mix);padding-inline-start:12px}
+.sb-follow label{font-size:17px;font-weight:600;line-height:1.35}
+.sb-reply,.sb-skipped{display:flex;gap:8px;align-items:center}
+.sb-skipped{justify-content:space-between;color:var(--muted)}
+.sb-past{font-size:15px;color:var(--muted);border-inline-start:3px solid var(--line);padding-inline-start:12px}
+.sb-past b{font-weight:600;color:var(--ink)}
+.sb-hint{color:var(--muted);font-size:17px}
+.sb-wait{color:var(--mix);font-size:18px;animation:sb-pulse 1.6s ease-in-out infinite}
+@keyframes sb-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sb-wait{animation:none}}
+.sb-failed{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:17px}
+.sb-board{display:grid;grid-template-columns:170px 1fr;gap:12px 20px;align-content:start}
+.sb-board aside{display:flex;flex-direction:column;gap:14px}
+.sb-versions{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}
+.sb-versions button{background:none;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.sb-versions button.on{border-color:var(--mix);background:var(--mix-soft);color:var(--mix)}
+.sb-panels{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px 16px}
+.sb-panel{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sb-role{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted)}
+.sb-role b{color:var(--mix)}
+.sb-role em{margin-inline-start:auto;font-style:normal;font-size:12px;font-weight:600;background:var(--mix);color:var(--on-accent);border-radius:99px;padding:1px 9px}
+.sb-pic{aspect-ratio:16/9;max-height:max(130px,calc((100vh - 446px)/2));border-radius:10px;overflow:hidden;background:var(--surface);border:1px solid var(--line)}
+.sb-pic img{width:100%;height:100%;object-fit:contain;display:block}
+.sb-visual{height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:6px;padding:10px 12px}
+.sb-visual p{margin:0;font-size:14px;line-height:1.4;color:var(--muted);overflow:auto;width:100%}
+.sb-panel h3{font-size:16px;line-height:1.2}
+.sb-panel>p{margin:0;font-size:14.5px;line-height:1.3}
+.sb-foot{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:end;border-top:1px solid var(--line);padding-top:8px}
+.sb-foot textarea{resize:none;padding:7px 12px;font-size:16px}
+.sb-revise{display:flex;flex-direction:column;gap:6px;min-width:0}
+.sb-revise label{font-size:17px;font-weight:600}
+.sb-revise small{color:var(--muted)}
+.sb-line{display:flex;gap:10px;align-items:center}
+.sb-line button{white-space:nowrap}
+.sb-update{border-color:var(--mix);color:var(--mix)}
+.sb-update:disabled{opacity:.4;cursor:not-allowed}
+.sb-end{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+/* The whole storyboard fits on a 1366×768 screen. */
+.pb-screen:has(.sb-board){padding:10px 28px 12px;gap:10px;max-width:1880px}
+.pb-screen:has(.sb-board) .pb-head{padding:0 0 8px}
+.pb-screen:has(.sb-board) .pb-head h1{font-size:22px}
+@media (max-width:900px){.sb-ask,.sb-questions,.sb-board,.sb-foot{grid-template-columns:1fr}.sb-panels{grid-template-columns:1fr 1fr}.sb-hybrid img{max-height:24vh}.sb-end{align-items:stretch}}

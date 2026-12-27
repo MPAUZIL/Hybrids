@@ -99,8 +99,59 @@ export interface Settings {
     /** Paragraphs are separated by an empty line. */
     b2Text: string;
     b2Question: string;
+    b4Title: string;
+    b4Text: string;
+    b4Why: string;
+    b4Who: string;
+    b4Where: string;
+    b4When: string;
+    b4Continue: string;
+    b4AllFour: string;
+    b4FollowText: string;
+    b4Skip: string;
+    b4Unskip: string;
+    b4Skipped: string;
+    b4AnswerOrSkip: string;
+    b4NoHybrid: string;
+    b4Reading: string;
+    b4Writing: string;
+    b4Updating: string;
+    b4Drawing: string;
+    b4Roles: string;
+    b4ReviseText: string;
+    b4RevisePlaceholder: string;
+    b4ReviseButton: string;
+    b4ClarifyPlaceholder: string;
+    b4ClarifyCancel: string;
+    b4Changed: string;
+    b4Version: string;
+    b4Error: string;
+    b4Retry: string;
+    b4WithoutQuestions: string;
+    b4DrawAgain: string;
+    b4Approve: string;
+    b4Confirm: string;
     /** Shown after the last specified Phase B step. */
     afterText: string;
+  };
+  /** Step B4: Claude's follow-up questions and storyboard, and Gemini's drawings. */
+  storyboard: {
+    model: string;
+    effort: Effort;
+    askSystem: string;
+    /** Placeholder: {roles} */
+    writeSystem: string;
+    /** Placeholder: {roles} */
+    reviseSystem: string;
+    style: string;
+    /** Placeholders: {name} {style} {setting} {characters} {scene} */
+    imagePrompt: string;
+    /** The recurring people on a plain background, drawn first. Placeholders: {style} {characters} */
+    peoplePrompt: string;
+    /** Placeholder: {n} = number of the photo */
+    peopleText: string;
+    /** Placeholder: {n} */
+    previousText: string;
   };
   story: {
     model: string;
@@ -566,7 +617,97 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
       "Over long stretches of time, communities shift and remake their relationships. As cultures meet and change, so do the objects we keep and the ways we use them.\n\nNow, imagine your two communities living together in the same shared space in the future.",
     b2Question:
       "How might the two objects you brought from the present influence each other, and transform into the objects of that shared life?",
+    b4Title: "The life of your object",
+    b4Text: "Imagine your object in the shared future of your communities. Answer the four questions together.",
+    b4Why: "Why is it being used?",
+    b4Who: "Who uses it?",
+    b4Where: "Where is it used?",
+    b4When: "When and how frequently is it used?",
+    b4Continue: "Continue",
+    b4AllFour: "Please answer all four questions first.",
+    b4FollowText: "A few more details will help tell the story. Answer together, or skip a question.",
+    b4Skip: "Skip",
+    b4Unskip: "Answer it after all",
+    b4Skipped: "Skipped",
+    b4AnswerOrSkip: "Please answer or skip each question.",
+    b4NoHybrid: "Your hybrid object isn’t here yet. Please ask the facilitator.",
+    b4Reading: "Reading your answers…",
+    b4Writing: "Writing your storyboard…",
+    b4Updating: "Updating your storyboard…",
+    b4Drawing: "Drawing…",
+    b4Roles: "The place and time\nWhat brings people to it\nWho comes\nThe object in use\nWhat happens between them\nHow it goes on",
+    b4ReviseText: "Read the six scenes together. Would you like to change anything?",
+    b4RevisePlaceholder: "Write what you would like to change…",
+    b4ReviseButton: "Update the storyboard",
+    b4ClarifyPlaceholder: "Your answer…",
+    b4ClarifyCancel: "Never mind",
+    b4Changed: "Changed",
+    b4Version: "Version {n}",
+    b4Error: "Something went wrong. Your answers are saved.",
+    b4Retry: "Try again",
+    b4WithoutQuestions: "Continue without questions",
+    b4DrawAgain: "Draw again",
+    b4Approve: "Approve and move to next stage",
+    b4Confirm: "Do you both approve this storyboard?",
     afterText: "Thank you! The next stage will start here soon.",
+  },
+  storyboard: {
+    model: "claude-opus-5-5",
+    effort: "low",
+    askSystem: `Two people from different communities made one hybrid object together. They now imagine futures of shared life or peaceful coexistence between their communities, by describing the life of this object: why it is used, who uses it, where, and when. From their answers a storyboard of six pictures will be made.
+You receive the object and their answers. Decide for each answer whether it is concrete enough to draw a scene from. Ask at most one short question about an answer, and only when something needed for the storyboard is missing. Most good answers need no question; asking nothing is fine.
+What may be missing:
+- why: what the object means to the people who use it, if they have not said it.
+- who: first of all, whether the users are one shared community or distinct communities, if that is not clear; then who the people are.
+- where: a place that can be pictured.
+- when: a moment that can be pictured, or how often it returns.
+If two answers contradict each other, ask about it in one of them.
+Each question is one plain, open sentence of at most 20 words, in the language of that answer. Build on their own words. Do not suggest an answer, do not judge, and do not repeat an earlier question.`,
+    writeSystem: `Two people from different communities made one hybrid object together, and described its life in a future of shared life or peaceful coexistence between their communities. Turn their answers into a storyboard of exactly six panels that tells one continuous story.
+The panels, in this order, with the role of each:
+{roles}
+Be faithful to what they wrote:
+- Use only the people, places, moments and meanings they gave. Where you need a small detail to make a picture, keep it ordinary and neutral.
+- Do not add reconciliation, conflict, a lesson, an identity, or a cultural, religious or national symbol they did not mention. Do not make the future nicer or sadder than they described it.
+- If they described one shared community, show one; if distinct communities, keep them distinct. If they did not say, do not decide it: leave it open.
+- If they skipped a question, leave that detail open. If their answers disagree, show both views, and do not choose between them.
+- The object looks and is used as in its picture and their answers.
+Return:
+- setting: the place, time of day and season, in one or two sentences that hold for all panels (say where the story changes place or time).
+- characters: each recurring person with age, build, hair and clothes, so that every picture shows the same people. Do not mark anyone's origin by looks or clothes unless the pair described it.
+- panels: six, each with
+  title: 2 to 5 words
+  caption: one sentence of at most 22 words, in the present tense, that tells this moment of the story
+  visual: two or three sentences that say what the picture shows: who, doing what, where the object is and how it is used. Only things that can be seen; no text or signs in the picture. One single moment seen in one view: no inset, no second time or place. Name people as anyone would ("the older woman in the green coat"), never with letters or numbers. Begin with the view, and vary it from panel to panel: for example a wide view of the place, a view from behind, a close view of hands and the object.
+Write the titles, captions and visuals in the language the pair used.`,
+    reviseSystem: `Two people made a storyboard of six panels about the life of their hybrid object in a shared future. They now ask for a change. You receive the object, their answers, the current storyboard and their request.
+The role of each panel stays:
+{roles}
+- Change only the panels the request is about, and panels that would no longer fit the story after it. Return only those panels, complete, with their number. Do not return or improve other panels.
+- In a changed panel, keep every detail the request does not touch. If only the words change and not what is seen, return the same visual, word for word.
+- Follow the request faithfully. Do not add reconciliation, conflict, an identity, or a cultural, religious or national symbol they did not mention.
+- setting and characters: return them as they are, changed only where the request changes them. If a person or the place changes, every panel that shows it changes too.
+- The object itself stays as in its picture.
+- Ask a question only if you cannot tell what they want to change; one short sentence, in their language. A request you can reasonably understand needs no question. When you ask, return no changes.
+Lengths as in the current storyboard: title 2 to 5 words, caption one sentence of at most 22 words in the present tense, visual two or three sentences with only things that can be seen, in one single moment and view, with people named as anyone would name them, never with letters or numbers. Write in the language of the current storyboard.`,
+    style: "a hand-drawn storyboard illustration: loose dark ink lines with soft watercolour washes in a calm, natural palette. Clearly a drawing, not a photo and not 3D",
+    imagePrompt: `Draw one picture of a storyboard.
+Style: {style}.
+
+The scene to draw: {scene}
+
+The object "{name}" is shown in photo 1. Draw this same object in the scene, with its shape, materials, colours and patterns, at its natural size next to people. Take only the object from photo 1, not its background, its lighting or its photographic look.
+
+The place and time of the whole story: {setting}
+The people of the whole story (draw only those who are in this scene): {characters}
+
+One single picture, painted right up to all four edges: no paper margin, no border, no panels, no text, letters, numbers, signs or speech bubbles. Everyone has natural hands and faces.`,
+    peoplePrompt: `Draw a character sheet for a storyboard: the people described below, standing side by side, each once, full length, relaxed, facing the viewer, with space between them, on a plain white background. Nothing else: no place, no objects, no shadows, no text, letters or numbers.
+Style: {style}.
+
+The people: {characters}`,
+    peopleText: "Photo {n} shows how the people of this storyboard look. Whoever of them is in this scene has the same face, hair and clothes, drawn in the same style. Do not copy their row or their poses: compose this scene anew from its description, and leave out everyone who is not in it. If the scene has no people, draw none.",
+    previousText: "Photo {n} is the earlier version of this very picture. Keep its composition and details, and change only what the scene description above now says differently.",
   },
   story: {
     model: "claude-opus-5-5",

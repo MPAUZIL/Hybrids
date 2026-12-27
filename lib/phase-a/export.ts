@@ -1,4 +1,4 @@
-/** Builds project_N.zip: participants.xlsx, the object images, the studio and labelled pictures, one analysis and one features workbook per participant, phase_b.xlsx and project.json. */
+/** Builds project_N.zip: participants.xlsx, the object images, the studio and labelled pictures, one analysis and one features workbook per participant, phase_b.xlsx the storyboard and project.json. */
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { promises as fs } from "fs";
@@ -6,6 +6,7 @@ import path from "path";
 import sharp from "sharp";
 import { buildAnnotationSvg } from "./annotate";
 import { loadSettings } from "../settings-store";
+import { addStoryboard } from "../phase-b/export";
 import { EXPORT_DIR, readImage, readProject } from "./store";
 import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
 
@@ -21,7 +22,7 @@ function styleHeader(ws: ExcelJS.Worksheet) {
 const exportImageName = (p: Participant) => p.object.imageFile || "";
 
 export async function buildExport(n: number): Promise<{ fileName: string; data: Buffer; savedTo: string }> {
-  const [project, { phaseA }] = await Promise.all([readProject(n), loadSettings()]);
+  const [project, { phaseA, phaseB }] = await Promise.all([readProject(n), loadSettings()]);
   const zip = new JSZip();
   const folder = zip.folder(project.projectId)!;
 
@@ -184,6 +185,8 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
   }
   styleHeader(bs);
   folder.file("phase_b.xlsx", await toBuffer(bwb));
+
+  await addStoryboard(folder, n, project, phaseB);
 
   folder.file("project.json", JSON.stringify(project, null, 2));
 

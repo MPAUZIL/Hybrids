@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildAnnotationSvg } from "@/lib/phase-a/annotate";
 import type { ScreenParticipant, ScreenState } from "@/lib/phase-b/screen";
+import Storyboard from "./Storyboard";
 
 const TOTAL_STEPS = 14;
 
@@ -15,10 +16,19 @@ export default function SharedScreen() {
   /** The B2 button wakes up a second after the screen appears, so a double click on B1's "Yes" can't skip B2. */
   const [awake, setAwake] = useState(false);
 
+  /** Counts the answers to actions, so a poll that started before one doesn't bring the older state back. */
+  const acted = useRef(0);
+  const show = useCallback((s: ScreenState) => {
+    acted.current++;
+    setState(s);
+  }, []);
+
   const load = useCallback(async () => {
+    const before = acted.current;
     try {
       const r = await fetch("/api/phase-b/state", { cache: "no-store" });
-      if (r.ok) setState(await r.json());
+      const j = r.ok ? await r.json() : null;
+      if (j && before === acted.current) setState(j);
     } catch {}
   }, []);
 
@@ -51,7 +61,7 @@ export default function SharedScreen() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Something went wrong.");
-      setState(j);
+      show(j);
     } catch (e) {
       setError((e as Error).message);
       load();
@@ -126,6 +136,8 @@ export default function SharedScreen() {
             </button>
           </div>
         </section>
+      ) : state.mode === "B4" && state.b4 ? (
+        <Storyboard key={state.project} project={state.project!} b4={state.b4} t={t} onState={show} reload={load} />
       ) : (
         <section className="pb-idle">
           <h2>{state.participants.map((p) => p.name || `Participant ${p.id}`).join(" & ")}</h2>

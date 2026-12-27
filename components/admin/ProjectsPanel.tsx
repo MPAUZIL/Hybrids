@@ -7,6 +7,10 @@ interface ProjectSummary {
   serial: number;
   projectId: string;
   createdAt: string;
+  /** Step B4: the saved hybrid object chosen for the pair ("" = none). */
+  hybrid: string;
+  hybridName: string;
+  hybridLocked: boolean;
   participants: { id: 1 | 2; name: string; stage: string; step: string; objectName: string; done: boolean; updatedAt: string }[];
 }
 
@@ -19,6 +23,7 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState("");
   const [onScreen, setOnScreen] = useState<number | null>(null);
+  const [hybrids, setHybrids] = useState<{ id: string; name: string }[]>([]);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/phase-a/projects", { headers: headers(), cache: "no-store" });
@@ -28,6 +33,8 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
     setLan(j.lan);
     const a = await fetch("/api/phase-b/active", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
     if (a) setOnScreen(a.project);
+    const h = await fetch("/api/phase-b/hybrid", { headers: headers(), cache: "no-store" }).then((x) => x.json()).catch(() => null);
+    if (h?.hybrids) setHybrids(h.hybrids);
   }, [headers]);
 
   useEffect(() => {
@@ -93,6 +100,14 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
     setMsg({ kind: "ok", text: n === null ? "The shared screen now waits for the next project." : `project_${n} is now on the shared screen.` });
   };
 
+  /** Temporary, until step B3 hands over its result: the saved hybrid object the pair works with in step B4. */
+  const chooseHybrid = async (n: number, hybrid: string) => {
+    const r = await fetch("/api/phase-b/hybrid", { method: "POST", headers: headers(), body: JSON.stringify({ project: n, hybrid: hybrid || null }) });
+    const j = await r.json();
+    setMsg(r.ok ? { kind: "ok", text: `Hybrid object of project_${n} saved.` } : { kind: "err", text: j.error });
+    load();
+  };
+
   /** One participant in a phone-size window (one window per click, so pop-up blockers allow it). */
   const openParticipant = (e: React.MouseEvent, n: number, p: 1 | 2) => {
     e.preventDefault();
@@ -154,6 +169,21 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
               </button>
             </div>
           </div>
+          <label className="row" style={{ gap: 8, marginBottom: 12 }}>
+            Hybrid object
+            <select value={pr.hybrid} onChange={(e) => chooseHybrid(pr.serial, e.target.value)} disabled={pr.hybridLocked} style={{ width: "auto" }}>
+              <option value="">Not chosen</option>
+              {pr.hybrid && !hybrids.some((h) => h.id === pr.hybrid) && <option value={pr.hybrid}>{pr.hybridName}</option>}
+              {hybrids.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} ({h.id})
+                </option>
+              ))}
+            </select>
+            <small className="intro" style={{ margin: 0 }}>
+              {pr.hybridLocked ? "The storyboard was already made with this object." : "For step B4. Can be changed until the first storyboard is made."}
+            </small>
+          </label>
           <div className="project-parts">
             {pr.participants.map((p) => (
               <div className="ppart" key={p.id}>
