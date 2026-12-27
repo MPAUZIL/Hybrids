@@ -95,10 +95,8 @@ export interface Settings {
     b1Confirm: string;
     yesButton: string;
     notYetButton: string;
-    b2Title: string;
-    /** Paragraphs are separated by an empty line. */
-    b2Text: string;
-    b2Question: string;
+    /** Step B2: the four sentences written in the sand, one per line. */
+    b2Sentences: string;
     b4Title: string;
     b4Text: string;
     b4Why: string;
@@ -612,11 +610,10 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     b1Confirm: "Have you both presented your objects?",
     yesButton: "Yes",
     notYetButton: "Not yet",
-    b2Title: "Imagine a shared future",
-    b2Text:
-      "Over long stretches of time, communities shift and remake their relationships. As cultures meet and change, so do the objects we keep and the ways we use them.\n\nNow, imagine your two communities living together in the same shared space in the future.",
-    b2Question:
-      "How might the two objects you brought from the present influence each other, and transform into the objects of that shared life?",
+    b2Sentences: `Over long stretches of time, communities shift and remake their relationships.
+As cultures meet and change, so do the objects we keep and the ways we use them.
+Now, imagine your two communities living together in the same shared space in the future.
+How might the two objects you brought from the present influence each other, and transform into the objects of that shared life?`,
     b4Title: "The life of your object",
     b4Text: "Imagine your object in the shared future of your communities. Answer the four questions together.",
     b4Why: "Why is it being used?",

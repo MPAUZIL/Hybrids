@@ -93,9 +93,7 @@ const SECTIONS: SectionDef[] = [
       { path: "phaseB.b1Confirm", label: "Step B1: question after the move-on button", kind: "text" },
       { path: "phaseB.yesButton", label: "Steps B1 and B4: yes", kind: "text" },
       { path: "phaseB.notYetButton", label: "Steps B1 and B4: not yet", kind: "text" },
-      { path: "phaseB.b2Title", label: "Step B2: title", kind: "text" },
-      { path: "phaseB.b2Text", label: "Step B2: text", kind: "textarea", rows: 6, help: "Leave an empty line between paragraphs." },
-      { path: "phaseB.b2Question", label: "Step B2: highlighted question", kind: "textarea", rows: 3 },
+      { path: "phaseB.b2Sentences", label: "Step B2: the four sentences written in the sand", kind: "textarea", rows: 7, help: "Four sentences, each on its own line; the fourth is the question. Longer sentences are written in smaller letters. After Save, the shared screen changes within a few seconds." },
       { path: "phaseB.b4Title", label: "Step B4: title", kind: "text" },
       { path: "phaseB.b4Text", label: "Step B4: text above the four questions", kind: "textarea", rows: 2 },
       { path: "phaseB.b4Why", label: "Step B4: question 1", kind: "text" },
@@ -812,6 +810,7 @@ function FieldInput({
           id={f.path}
           className={f.kind === "code" ? "code" : ""}
           rows={f.rows ?? 4}
+          dir={f.kind === "textarea" ? "auto" : undefined}
           value={String(value)}
           onChange={(e) => set(e.target.value)}
         />

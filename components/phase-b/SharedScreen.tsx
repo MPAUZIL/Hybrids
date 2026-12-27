@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildAnnotationSvg } from "@/lib/phase-a/annotate";
 import type { ScreenParticipant, ScreenState } from "@/lib/phase-b/screen";
+import BeachFilm from "./BeachFilm";
 import Storyboard from "./Storyboard";
 
 const TOTAL_STEPS = 14;
@@ -13,8 +14,6 @@ export default function SharedScreen() {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  /** The B2 button wakes up a second after the screen appears, so a double click on B1's "Yes" can't skip B2. */
-  const [awake, setAwake] = useState(false);
 
   /** Counts the answers to actions, so a poll that started before one doesn't bring the older state back. */
   const acted = useRef(0);
@@ -43,9 +42,6 @@ export default function SharedScreen() {
   useEffect(() => {
     setAsking(false);
     setError("");
-    setAwake(false);
-    const id = setTimeout(() => setAwake(true), 1000);
-    return () => clearTimeout(id);
   }, [mode, state?.project]);
 
   /** Finish this Phase B step and go to the next. */
@@ -121,21 +117,7 @@ export default function SharedScreen() {
           </div>
         </section>
       ) : state.mode === "B2" ? (
-        <section className="pb-step pb-read">
-          <div className="pb-reading">
-            <h2>{t.b2Title}</h2>
-            {t.b2Text.split(/\n\s*\n/).map((para, i) => (
-              <p key={i}>{para}</p>
-            ))}
-            <p className="pb-question">{t.b2Question}</p>
-          </div>
-          <div className="pb-move">
-            {error && <span className="error">{error}</span>}
-            <button className="primary" onClick={moveOn} disabled={busy || !awake}>
-              {t.moveButton}
-            </button>
-          </div>
-        </section>
+        <BeachFilm key={state.project} t={t} busy={busy} error={error} onDone={moveOn} />
       ) : state.mode === "B4" && state.b4 ? (
         <Storyboard key={state.project} project={state.project!} b4={state.b4} t={t} onState={show} reload={load} />
       ) : (
