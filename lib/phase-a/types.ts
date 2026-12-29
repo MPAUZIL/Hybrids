@@ -86,6 +86,8 @@ export interface Participant {
     imageCredit: ImageCredit | null;
     /** Original gallery file name when chosen from the gallery. */
     galleryFile: string;
+    /** Step A4: the shared theme they were given when they confirmed the object ("" = the usual guidance; missing in earlier projects). */
+    sharedTheme?: string;
     /** When the participant confirmed the upload rights statement (uploads only; ISO time). */
     uploadRightsConfirmedAt?: string;
     /** Step 12a: the studio picture Gemini made (or the participant's own photo if that failed). */
@@ -172,12 +174,20 @@ export const shownName = (p: Participant) => p.firstName || p.firstAndLastName?.
 /** For the admin page and the export only. */
 export const fullName = (p: Participant) => (p.firstName ? [p.firstName, p.lastName].filter(Boolean).join(" ") : p.firstAndLastName?.trim() || "");
 
+export interface SharedTheme {
+  on: boolean;
+  /** Kept while the switch is off, for the next time. */
+  theme: string;
+}
+
 /** What the participant page receives. */
 export interface SessionView {
   project: number;
   participant: Participant;
   partnerName: string;
   partnerStage: Stage;
+  /** Step A4: the shared theme, or "" for the usual guidance. */
+  theme: string;
 }
 
 export interface WebImageResult {

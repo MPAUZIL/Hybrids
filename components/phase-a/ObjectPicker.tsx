@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Settings } from "@/lib/settings-defaults";
+import { fill, type Settings } from "@/lib/settings-defaults";
 import type { SessionView, WebImageResult } from "@/lib/phase-a/types";
+import { THEME_TOPIC } from "@/lib/storage/topics";
+import { useLive } from "../useLive";
 import { call, fileToJpeg } from "./api";
 
 interface GalleryItem {
@@ -19,7 +21,15 @@ interface Props {
   onView: (v: SessionView) => void;
 }
 
-/** Steps 4–9: three ways to pick a picture, a preview that always shows the latest choice, and naming to confirm. */
+const seenTheme = (key: string) => {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+/** Steps 4–9: guidance to think of an object, then three ways to pick a picture, a preview that always shows the latest choice, and naming to confirm. */
 export default function ObjectPicker({ t, view, project, p, onView }: Props) {
   const obj = view.participant.object;
   const [busy, setBusy] = useState("");
@@ -39,8 +49,34 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
   const [showAlt, setShowAlt] = useState(
     obj.imageSource === "gallery" || obj.imageSource === "web_search",
   );
+  // Step 4 has two screens. A theme switched on, off or changed meanwhile brings the guidance back.
+  const keep = `pa-theme-${project}-${p}`; // the theme they last read
+  const [theme, setTheme] = useState(view.theme);
+  const [guide, setGuide] = useState(() => !obj.imageFile || seenTheme(keep) !== view.theme);
+  const themeRef = useRef(view.theme);
+  const guideRef = useRef(guide);
+  guideRef.current = guide;
+  const loadTheme = async () => {
+    const now = (await call<{ theme: string }>("/api/phase-a/theme")).theme;
+    if (now === themeRef.current) return;
+    themeRef.current = now;
+    setTheme(now);
+    setGuide(true);
+    setError("");
+    window.scrollTo(0, 0);
+  };
+  useLive(loadTheme, (topic) => topic === THEME_TOPIC);
+  const go = (toGuide: boolean) => {
+    if (!toGuide) {
+      try {
+        localStorage.setItem(keep, theme);
+      } catch {}
+    }
+    setGuide(toGuide);
+    window.scrollTo(0, 0);
+  };
   const NEED_AGREE =
-    "Please tick the box to confirm the statement about the photo first.";
+    "Please tick this box before you add a photo.";
 
   useEffect(() => {
     call<{ items: GalleryItem[] }>("/api/phase-a/gallery")
@@ -85,7 +121,7 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
       const item = [...(e.clipboardData?.items || [])].find((i) =>
         i.type.startsWith("image/"),
       );
-      if (!item || (e.target as HTMLElement)?.closest?.("input, textarea"))
+      if (guideRef.current || !item || (e.target as HTMLElement)?.closest?.("input, textarea"))
         return;
       e.preventDefault();
       upload(item.getAsFile()!);
@@ -122,18 +158,34 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
           p,
           action: "confirmObject",
           name,
+          theme,
         }),
       );
     } catch (e) {
       setError((e as Error).message);
       setBusy("");
+      loadTheme().catch(() => {}); // the theme may have changed a moment ago
     }
   };
 
   const credit = obj.imageCredit;
 
+  if (guide) {
+    return (
+      <div className="pa-guide">
+        <p>{theme ? fill(t.objectThemeGuide, { theme }) : t.objectGuide}</p>
+        <button className="primary" type="button" onClick={() => go(false)}>
+          {t.objectGuideButton}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="pa-object">
+      <button className="link pa-back" type="button" onClick={() => go(true)}>
+        ← {t.objectBackButton}
+      </button>
       <p className="pa-intro">{t.objectIntro}</p>
 
       <div className="pa-object-grid">
@@ -188,7 +240,6 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
             <h3>Upload your photo</h3>
             <p>{t.uploadText}</p>
             <div className="pa-rights">
-              <p>{t.uploadRightsText}</p>
               <label>
                 <input
                   type="checkbox"
@@ -200,6 +251,11 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
                 />
                 <span>{t.uploadRightsCheckbox}</span>
               </label>
+              <details>
+                <summary>{t.uploadRightsLink}</summary>
+                <p>{t.uploadRightsText}</p>
+              </details>
+              {error === NEED_AGREE && <p className="pa-missing" role="alert">{NEED_AGREE}</p>}
             </div>
             <div
               className={`pa-drop ${over ? "over" : ""} ${agreed ? "" : "locked"}`}
@@ -261,6 +317,7 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
               >
                 ← {t.backToUploadButton}
               </button>
+              {theme && <p className="pa-theme">{fill(t.themeHint, { theme })}</p>}
               {/* Step 6 */}
               <section className="pa-option">
                 <h3>Gallery</h3>
@@ -358,7 +415,7 @@ export default function ObjectPicker({ t, view, project, p, onView }: Props) {
           )}
         </div>
       </div>
-      {error && <div className="error">{error}</div>}
+      {error && error !== NEED_AGREE && <div className="error">{error}</div>}
     </div>
   );
 }

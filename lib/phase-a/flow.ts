@@ -1,5 +1,6 @@
 /** Server-side state machine for steps 1–14. The participant page only sends actions; the server decides what comes next. */
 import path from "path";
+import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import {
   imageUrl,
@@ -9,6 +10,7 @@ import {
   safeFileName,
   updateParticipant,
 } from "./store";
+import { currentTheme } from "./theme";
 import {
   emptyParticipant,
   type ChatMessage,
@@ -25,13 +27,14 @@ export class FlowError extends Error {}
 const say = (p: Participant, from: ChatMessage["from"], text: string) =>
   p.chat.push({ from, text, stage: p.stage, at: new Date().toISOString() });
 
-export function view(project: Project, pid: 1 | 2, partnerFallback: string): SessionView {
+export function view(project: Project, pid: 1 | 2, partnerFallback: string, theme: string): SessionView {
   const partner = project.participants[2 - pid];
   return {
     project: project.serial,
     participant: project.participants[pid - 1],
     partnerName: shownName(partner) || partnerFallback,
     partnerStage: partner.stage,
+    theme,
   };
 }
 
@@ -46,12 +49,12 @@ export type Action =
   | { action: "decline" }
   | { action: "details"; firstName: string; lastName?: string; culturalIdentity: string }
   | { action: "answer"; text: string }
-  | { action: "confirmObject"; name: string }
+  | { action: "confirmObject"; name: string; /** The theme on the participant's screen. */ theme?: string }
   | { action: "story"; lines: string[] }
   | { action: "finish" };
 
 export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Project> {
-  const { phaseA: t } = await loadSettings();
+  const [{ phaseA: t }, theme] = await Promise.all([loadSettings(), currentTheme()]);
 
   if (a.action === "decline") {
     await removeParticipantImages(n, pid);
@@ -84,7 +87,6 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         delete p.firstAndLastName;
         p.culturalIdentity = identity;
         p.stage = "object";
-        say(p, "bot", t.objectIntro);
         return;
       }
 
@@ -105,6 +107,8 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         expect("object");
         const name = required(a.name).slice(0, 120);
         if (!p.object.imageFile) throw new FlowError("Please choose a picture first.");
+        if ((a.theme ?? "") !== theme) throw new FlowError("The guidance has just changed. Please read it again before you confirm.");
+        p.object.sharedTheme = theme;
         // Give the image its final, readable name: <object_name>_p<id>.jpg
         const ext = path.extname(p.object.imageFile) || ".jpg";
         const finalName = `${safeFileName(name)}_p${pid}${ext}`;
@@ -114,6 +118,8 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         }
         p.object.imageUrlOrData = imageUrl(n, finalName);
         p.object.name = name;
+        say(p, "bot", theme ? fill(t.objectThemeGuide, { theme }) : t.objectGuide);
+        say(p, "bot", t.objectIntro);
         say(p, "bot", t.confirmText);
         say(p, "user", name);
         p.stage = "story";
@@ -151,6 +157,6 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
 }
 
 export async function getView(n: number, pid: 1 | 2) {
-  const [project, { phaseA }] = await Promise.all([readProject(n), loadSettings()]);
-  return view(project, pid, phaseA.partnerFallback);
+  const [project, { phaseA }, theme] = await Promise.all([readProject(n), loadSettings(), currentTheme()]);
+  return view(project, pid, phaseA.partnerFallback, theme);
 }

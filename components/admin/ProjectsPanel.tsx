@@ -3,6 +3,7 @@
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { SETTINGS_TOPIC } from "@/lib/storage/topics";
+import type { SharedTheme } from "@/lib/phase-a/types";
 import { useLive } from "../useLive";
 
 interface ProjectSummary {
@@ -12,7 +13,7 @@ interface ProjectSummary {
   /** Step B3: how many objects are in the bank, and the final one ("" = not chosen yet). */
   products: number;
   hybridName: string;
-  participants: { id: 1 | 2; name: string; stage: string; step: string; objectName: string; done: boolean; updatedAt: string }[];
+  participants: { id: 1 | 2; name: string; stage: string; step: string; objectName: string; /** Step A4: the theme they were given ("" = none); missing before the object is confirmed and in earlier projects. */ theme?: string; done: boolean; updatedAt: string }[];
 }
 
 /** Admin: create projects, hand out participant links (with QR codes), follow progress, export. */
@@ -23,6 +24,9 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
   const [qr, setQr] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState("");
+  const [theme, setTheme] = useState<SharedTheme | null>(null);
+  /** What is typed in the theme field and not saved yet. */
+  const [draft, setDraft] = useState<string | null>(null);
   const [onScreen, setOnScreen] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -33,6 +37,8 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
     setLan(j.lan);
     const a = await fetch("/api/phase-b/active", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
     if (a) setOnScreen(a.project);
+    const th = await fetch("/api/phase-a/theme?admin=1", { headers: headers(), cache: "no-store" });
+    if (th.ok) setTheme(await th.json());
   }, [headers]);
 
   useLive(load, (topic) => topic !== SETTINGS_TOPIC); // live progress of every project
@@ -66,6 +72,30 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
     } finally {
       setBusy("");
     }
+  };
+
+  const typed = (draft ?? theme?.theme ?? "").trim();
+  const saveTheme = async (on: boolean) => {
+    setBusy("theme");
+    try {
+      const r = await fetch("/api/phase-a/theme", { method: "POST", headers: headers(), body: JSON.stringify({ on, theme: typed }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setTheme(j);
+      setDraft(null);
+      setMsg(null);
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setBusy("");
+    }
+  };
+  /** The pair's themes differ. Whoever has not confirmed an object yet will get the current one. */
+  const themesDiffer = (pr: ProjectSummary) => {
+    if (pr.participants.every((p) => p.theme === undefined)) return false;
+    const now = theme?.on ? theme.theme : "";
+    const [a, b] = pr.participants.map((p) => p.theme ?? (p.objectName ? "" : now));
+    return a !== b;
   };
 
   const exportZip = async (n: number) => {
@@ -137,6 +167,32 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
           </button>
         )}
       </div>
+      {theme && (
+        <div className={`theme-box ${theme.on ? "on" : ""}`}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (typed && typed !== theme.theme) saveTheme(theme.on);
+            }}
+          >
+            <label>
+              <input type="checkbox" role="switch" checked={theme.on} disabled={busy === "theme" || (!theme.on && !typed)} onChange={(e) => saveTheme(e.target.checked)} />
+              Shared theme
+            </label>
+            <input type="text" dir="auto" aria-label="Theme or purpose" maxLength={120} placeholder="e.g. welcoming guests" value={draft ?? theme.theme} onChange={(e) => setDraft(e.target.value)} />
+            {typed && typed !== theme.theme && (
+              <button className="primary" type="submit" disabled={busy === "theme"}>{theme.on ? "Update on the phones" : "Save"}</button>
+            )}
+          </form>
+          {theme.on ? (
+            <span>
+              <strong>On for every pair</strong>, until you switch it off: objects that have to do with “{theme.theme}”.
+            </span>
+          ) : (
+            <small>Off. When it is on, every pair in step A4 is asked for objects that have to do with this theme or purpose. A broad purpose works better than a kind of object.</small>
+          )}
+        </div>
+      )}
       {msg && <div className={msg.kind === "err" ? "error" : "okmsg"}>{msg.text}</div>}
       {projects?.length === 0 && <p className="intro">No projects yet. Create one to get the two participant links.</p>}
 
@@ -162,6 +218,7 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
               {pr.hybridName && ` · final object: ${pr.hybridName}`}
             </p>
           )}
+          {themesDiffer(pr) && <p className="warn">⚠ The two participants don’t have the same shared theme.</p>}
           <div className="project-parts">
             {pr.participants.map((p) => (
               <div className="ppart" key={p.id}>
@@ -175,6 +232,7 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
                   <span className="stage">
                     Step <b>{p.step}</b> ({p.stage}){p.done ? " ✓ Phase A complete" : ""}
                     {p.objectName ? ` · object: ${p.objectName}` : ""}
+                    {p.theme ? ` · theme: ${p.theme}` : ""}
                   </span>
                   <a href={link(pr.serial, p.id)} onClick={(e) => openParticipant(e, pr.serial, p.id as 1 | 2)}>
                     Open participant {p.id}

@@ -66,10 +66,20 @@ export interface Settings {
     detailsButton: string;
     /** Under a required field that was left empty. */
     detailsMissing: string;
+    /** Step A4, screen 1. */
+    objectGuide: string;
+    /** Step A4, screen 1, while the shared theme is on: {theme}. */
+    objectThemeGuide: string;
+    objectGuideButton: string;
+    /** Step A4, screen 2. */
     objectIntro: string;
+    objectBackButton: string;
+    /** Above the gallery and the web search while the shared theme is on: {theme}. */
+    themeHint: string;
     uploadText: string;
     uploadRightsText: string;
     uploadRightsCheckbox: string;
+    uploadRightsLink: string;
     noPhotoButton: string;
     backToUploadButton: string;
     galleryText: string;
@@ -618,12 +628,20 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     identityHint: "For example: nationality, place of birth, religion, other",
     detailsButton: "Continue",
     detailsMissing: "Please fill in this field.",
+    objectGuide:
+      "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life.",
+    objectThemeGuide:
+      "Think of an object you care about that has to do with {theme}, and that carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Your partner will choose an object with the same theme.",
+    objectGuideButton: "Continue",
+    objectBackButton: "Back",
+    themeHint: "Look for an object that has to do with {theme}",
     objectIntro:
-      "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Please upload a photo of the object. If you don't have a photo, you may browse our object gallery, or search for one on the web.",
+      "Please upload a photo of the object. If you don't have a photo, you may browse our object gallery, or search for one on the web.",
     uploadText: "Upload your own picture file by dragging it, or copy and paste it, into the box.",
     uploadRightsText:
       "By uploading a photo, I confirm that I took it myself or otherwise have the right to share it (for example, it is in the public domain or under an open licence), and that it does not infringe anyone else's copyright or privacy. I allow the research team to store and use this photo for the purposes of this study, including processing it with AI services (such as Anthropic Claude and Google Gemini, for example to create a studio picture of the object and describe its features), and using it and the AI-generated pictures in research publications and presentations.",
-    uploadRightsCheckbox: "I confirm the statement above",
+    uploadRightsCheckbox: "I have the right to share this photo, and I agree to its use in this study, including AI processing and publications.",
+    uploadRightsLink: "Read the full statement",
     noPhotoButton: "I don't have a photo of my own",
     backToUploadButton: "Back to uploading my own photo",
     galleryText: "Choose an image from this gallery of objects that best reflects your cultural identity.",
@@ -1366,6 +1384,8 @@ Look closely at what is really in each picture. better: "first" or "second", the
 const OUTDATED: [group: string, key: string, old: string][] = [
   ["rendering", "prompt", "Background: Solid pure matte black (#000000)"], // the studio picture is transparent now
   ["phaseA", "consentText", "Hello, and welcome. We invite you"], // step A1 is three screens now
+  ["phaseA", "objectIntro", "Think of an object you care about"], // step A4 is two screens now
+  ["phaseA", "uploadRightsCheckbox", "I confirm the statement above"], // the statement is closed now, so the box says what it is
   ["mechanisms", "saveButton", "Save this hybrid"],
   ["mechanisms", "nameLabel", "Name your hybrid"],
 ];

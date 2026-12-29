@@ -34,6 +34,7 @@ export async function GET(req: Request) {
         stage: x.stage,
         step: STAGE_STEP[x.stage],
         objectName: x.object.name,
+        theme: x.object.sharedTheme,
         done: x.phaseACompleted,
         updatedAt: x.updatedAt,
       })),
