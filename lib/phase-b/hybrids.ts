@@ -1,10 +1,10 @@
-/** The hybrid object of a project. Until step B3 (the mechanisms) is connected, it is chosen on the admin page from data/hybrids/. */
-import { promises as fs } from "fs";
+/** The hybrid object of a project. Until step B3 (the mechanisms) is connected, it is chosen on the admin page from the saved ones (data/hybrids/). */
 import path from "path";
-import { DATA_DIR, updateProject, writeImage } from "../phase-a/store";
+import { updateProject, writeImage } from "../phase-a/store";
+import { storage } from "../storage";
 import { StoryboardError, isWorking } from "./storyboard";
 
-const DIR = path.join(DATA_DIR, "hybrids");
+const DIR = "data/hybrids";
 
 interface Saved {
   name?: string;
@@ -13,17 +13,12 @@ interface Saved {
   versions?: { id: string; description?: string }[];
 }
 
-const readSaved = async (id: string) => JSON.parse(await fs.readFile(path.join(DIR, id, "hybrid.json"), "utf8")) as Saved;
+const readSaved = (id: string) => storage.readJson<Saved>(`${DIR}/${id}/hybrid.json`);
 
 export async function listHybrids(): Promise<{ id: string; name: string }[]> {
-  const dirs = await fs.readdir(DIR).catch(() => [] as string[]);
-  const out = [];
-  for (const id of dirs.filter((d) => /^hybrid_\d+$/.test(d)).sort((a, b) => Number(b.slice(7)) - Number(a.slice(7)))) {
-    try {
-      out.push({ id, name: (await readSaved(id)).name || id });
-    } catch {}
-  }
-  return out;
+  const ids = (await storage.list(`${DIR}/`)).map((k) => /^data\/hybrids\/(hybrid_\d+)\/hybrid\.json$/.exec(k)?.[1]).filter((x): x is string => !!x);
+  ids.sort((a, b) => Number(b.slice(7)) - Number(a.slice(7)));
+  return Promise.all(ids.map(async (id) => ({ id, name: (await readSaved(id))?.name || id })));
 }
 
 /** Copies a saved hybrid into the project (`null` removes the choice). Refused once a storyboard exists. */
@@ -32,13 +27,15 @@ export async function setHybrid(n: number, id: string | null) {
   let load: (() => Promise<{ saved: Saved; file: string; data: Buffer }>) | null = null;
   if (id)
     load = async () => {
-      const file = (await fs.readdir(path.join(DIR, id)).catch(() => [] as string[])).find((f) => /^final\.(png|jpe?g|webp)$/i.test(f));
-      if (!file) throw new StoryboardError("This hybrid object has no picture.");
-      return { saved: await readSaved(id), file, data: await fs.readFile(path.join(DIR, id, file)) };
+      const file = (await storage.list(`${DIR}/${id}/`)).find((k) => /\/final\.(png|jpe?g|webp)$/i.test(k));
+      const [saved, data] = await Promise.all([readSaved(id), file ? storage.readFile(file) : null]);
+      if (!file || !saved || !data) throw new StoryboardError("This hybrid object has no picture.");
+      return { saved, file, data };
     };
   const src = load ? await load() : null;
+  const working = await isWorking(n);
   return updateProject(n, async (pr) => {
-    if (pr.phaseB?.storyboard?.versions.length || isWorking(n)) throw new StoryboardError("The storyboard was already made with this object, so it can't be changed.");
+    if (pr.phaseB?.storyboard?.versions.length || working) throw new StoryboardError("The storyboard was already made with this object, so it can't be changed.");
     pr.phaseB ??= { steps: {} };
     if (!src || !id) {
       delete pr.phaseB.hybrid;

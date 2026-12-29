@@ -27,8 +27,8 @@ Open http://localhost:3000/admin, press **+ New project**, and click "Open parti
 
 ## Phase A data
 
-- Every project is saved while it runs in `data/project_N/`: `project.json` (all answers and the chat) and `images/` (the object image, named `<object name>_p<1|2>.jpg`, and the studio picture). A participant can reload the page and continue where they stopped. Declining at step 1 deletes that participant's data.
-- **Export Project (ZIP / XLSX)** (admin page) downloads `project_N.zip` and saves a copy in `exports/`. It contains `participants.xlsx` (with image licence and credit), the object images, `object_analysis_<id>.xlsx`, `physical_features_<id>.xlsx` (labels with their arrow points), `studio_picture_<id>.jpg`, `labelled_picture_<id>.svg` and `.png`, `phase_b.xlsx` (Phase B step times), `storyboard.xlsx` and `storyboard/` (step B4: the answers, follow-up questions, change requests, all versions and pictures) and `project.json`.
+- Every project is saved while it runs in `data/project_N/` (in the database, or on disk without one): `project.json` (all answers and the chat) and `images/` (the object image, named `<object name>_p<1|2>.jpg`, and the studio picture). A participant can reload the page and continue where they stopped. Declining at step 1 deletes that participant's data.
+- **Export Project (ZIP / XLSX)** (admin page) downloads `project_N.zip` (without a database a copy is also saved in `exports/`). It contains `participants.xlsx` (with image licence and credit), the object images, `object_analysis_<id>.xlsx`, `physical_features_<id>.xlsx` (labels with their arrow points), `studio_picture_<id>.jpg`, `labelled_picture_<id>.svg` and `.png`, `phase_b.xlsx` (Phase B step times), `storyboard.xlsx` and `storyboard/` (step B4: the answers, follow-up questions, change requests, all versions and pictures) and `project.json`.
 - `data/` and `exports/` hold personal data and are not committed to git.
 - Gallery: put pictures (jpg, png, webp, gif) in `Identity_objects_gallery/`. They appear on the next page load; the file name is the caption (`Chanukah_lamp.jpg` → "Chanukah lamp").
 - Web search uses Openverse (Creative Commons and public domain only), with Wikimedia Commons as fallback. The chosen picture is downloaded with its licence, author and source.
@@ -59,16 +59,26 @@ Open http://localhost:3000/admin to control everything without touching code:
 - **Object description**: how each object is introduced to Claude
 - **Interface texts**: every label, button and loading message participants see
 
-Templates use placeholders such as `{count}`, `{nameA}`, `{transcript}` or `{image_prompt}`. Each field lists the ones it accepts. Changes are saved to `config/settings.json` and apply from the next request. Use Export/Import to keep or share prompt versions.
+Templates use placeholders such as `{count}`, `{nameA}`, `{transcript}` or `{image_prompt}`. Each field lists the ones it accepts. Changes are saved to the database (without one: `config/settings.json`) and apply from the next request. Use Export/Import to keep or share prompt versions.
 
 ## Deploying
 
-`npm run build` then `npm start`, or deploy to Vercel and set the same variables under Project → Settings → Environment Variables. The keys are only read on the server (`app/api/*`) and never sent to the browser. Vercel's disk is read-only, so saving on `/admin` won't work there: tune the settings locally, then commit `config/settings.json`. Phase A also saves participant data to disk, so for now run it locally (`npm run dev` or `npm run build && npm start`). Online use needs the storage in `lib/phase-a/store.ts` moved to a database and file storage.
+`npm run build` then `npm start`, or deploy to Vercel and set the same variables under Project → Settings → Environment Variables. The keys are only read on the server (`app/api/*`) and never sent to the browser. Online the app needs a database (below) and `ADMIN_PASSWORD`: without the password `/admin` stays closed there.
+
+### Database and real time
+
+- Everything that is saved (projects, pictures, hybrids, storyboards, the shared screen, the settings) goes through `lib/storage/`: to **Postgres** when `DATABASE_URL` is set, otherwise to this computer's disk as before. The keys are the same as the file paths (`data/project_1/project.json`), in the tables `documents` (JSON) and `files` (pictures). The tables are created on first use.
+- Set up: Vercel → the project → Storage → Create Database → **Neon (Postgres)** → connect it to the project. That adds `DATABASE_URL` and `DATABASE_URL_UNPOOLED` by itself. Deploy again.
+- To use the same database on this computer, copy both into `.env.local`. `npm run db:import` copies what is already in `data/` and `config/settings.json` into it.
+- **Real time**: every save sends a Postgres notification; `/api/live` passes its name (never the data) to every open screen, and the screen loads what it shows (`components/useLive.ts`). This works between any number of servers. If the connection drops, the screen connects again and loads; as a safety net it also loads every 20 seconds.
+- AI jobs that must run once (the storyboard, the studio picture) hold a lease in the database, so two servers never do the same work.
+- A hybrid that is still being made on `/mechanisms` lives in that browser until "Save".
 
 ## Structure
 
+- `lib/storage/`: the database, the disk, live changes and leases; `app/api/live`, `components/useLive.ts`: real time
 - `app/page.tsx`, `components/phase-a/`: Phase A participant screens
-- `lib/phase-a/`: Phase A flow (`flow.ts`), storage (`store.ts`), gallery, web search, Claude features table, images and thumbnails, export
+- `lib/phase-a/`: Phase A flow (`flow.ts`), projects (`store.ts`), gallery, web search, Claude features table, images and thumbnails, export
 - `app/api/phase-a/`: session, select, features, gallery, search, projects, files, export
 - `components/admin/ProjectsPanel.tsx`: the Projects tab
 - `app/hybrid/page.tsx`: the earlier three-step interface (objects → questions → hybrid)

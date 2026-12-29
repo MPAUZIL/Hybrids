@@ -6,6 +6,7 @@ import { CUTS_NAMES, DEFAULT_PARAMS, FIRST_FORM, FITS, FORMS, ID, IMAGES, MAX_SH
 import type { MechObject, Params, Side, Version } from "@/lib/mechanisms/types";
 import ParamControl from "./ParamControl";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import { saveHybrid } from "./save";
 import { composite, layOut, loadImage, trim, type StripState } from "./pages";
 
 type Texts = Settings["mechanisms"];
@@ -384,7 +385,7 @@ export default function Split() {
     if (!v) return;
     setError("");
     try {
-      const r = await post<{ saved: string }>("/api/mechanisms/save", {
+      const r = await saveHybrid({
         mechanism: ID,
         ids: { A: obj.A.id, B: obj.B.id },
         analysis: { cut: "horizontal strips", face0: "B", face1: "A" },

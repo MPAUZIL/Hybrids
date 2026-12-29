@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildAnnotationSvg } from "@/lib/phase-a/annotate";
 import type { ScreenParticipant, ScreenState } from "@/lib/phase-b/screen";
+import { projectTopic, SCREEN_TOPIC, SETTINGS_TOPIC } from "@/lib/storage/topics";
+import { useLive } from "../useLive";
 import BeachFilm from "./BeachFilm";
 import Storyboard from "./Storyboard";
 
@@ -15,7 +17,7 @@ export default function SharedScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  /** Counts the answers to actions, so a poll that started before one doesn't bring the older state back. */
+  /** Counts the answers to actions, so a load that started before one doesn't bring the older state back. */
   const acted = useRef(0);
   const show = useCallback((s: ScreenState) => {
     acted.current++;
@@ -31,11 +33,7 @@ export default function SharedScreen() {
     } catch {}
   }, []);
 
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
-  }, [load]);
+  useLive(load, (topic) => topic === SCREEN_TOPIC || topic === SETTINGS_TOPIC || (!!state?.project && topic === projectTopic(state.project)));
 
   // A new step or project closes an open question.
   const mode = state?.mode;

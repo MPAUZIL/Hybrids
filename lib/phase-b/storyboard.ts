@@ -8,6 +8,8 @@ import { readImage, imageUrl, readProject, updateProject, writeImage } from "../
 import type { Project } from "../phase-a/types";
 import type { Settings } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
+import { claim, storage } from "../storage";
+import { projectTopic } from "../storage/topics";
 import { askFollowUps, drawPanel, drawPeople, reviseBoard, writeBoard, type Context } from "./storyboard-ai";
 import {
   emptyStoryboard,
@@ -25,10 +27,9 @@ import {
 export class StoryboardError extends Error {}
 export type Job = () => Promise<void>;
 
-// One job (text and the drawings that follow it) at a time per project. On globalThis, so a code reload in development keeps it.
-const g = globalThis as unknown as { __storyboardJobs?: Set<number> };
-const working = (g.__storyboardJobs ??= new Set<number>());
-export const isWorking = (n: number) => working.has(n);
+/** One job (text and the drawings that follow it) at a time per project, whichever server runs it. */
+const jobKey = (n: number) => `storyboard:${n}`;
+export const isWorking = (n: number) => storage.leaseHeld(jobKey(n));
 
 const now = () => new Date().toISOString();
 const text = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_ANSWER) : "");
@@ -86,8 +87,6 @@ async function run(n: number, kind: JobKind, fn: () => Promise<void>) {
       const r = sb.revisions.at(-1);
       if (kind === "revise" && r?.status === "working") r.status = "failed";
     }).catch((err) => console.error("[phase-b] could not save the failure:", err));
-  } finally {
-    working.delete(n);
   }
 }
 
@@ -240,20 +239,29 @@ export async function act(n: number, b: ActionBody): Promise<Job | null> {
     return null;
   }
   // Claimed before anything is awaited, so a double click or a second window can't start two jobs.
-  if (working.has(n)) throw new StoryboardError("Still working on it. Please wait a moment.");
-  working.add(n);
-  let job: Job | null = null;
+  const release = await claim(jobKey(n));
+  if (!release) throw new StoryboardError("Still working on it. Please wait a moment.");
+  /** The screens are told once more at the end: only then the project shows as no longer working. */
+  const finish = async () => {
+    await release();
+    await storage.publish(projectTopic(n));
+  };
+  let job = null as Job | null;
   try {
     await updateProject(n, (pr) => {
       assertOnB4(pr);
       job = apply(n, pr, b);
     });
   } catch (e) {
-    working.delete(n);
+    await release();
     throw e;
   }
-  if (!job) working.delete(n);
-  return job;
+  const work = job;
+  if (!work) {
+    await release();
+    return null;
+  }
+  return () => work().finally(finish);
 }
 
 function apply(n: number, pr: Project, b: ActionBody): Job | null {
@@ -351,8 +359,6 @@ function apply(n: number, pr: Project, b: ActionBody): Job | null {
           await draw(n, v.id);
         } catch (e) {
           console.error(`[phase-b] project ${n}, drawing failed:`, e);
-        } finally {
-          working.delete(n);
         }
       };
     }
@@ -379,11 +385,11 @@ function dropClarify(sb: Storyboard) {
 
 /** Saves what is being typed. Ignored when the screen has moved on or while a job runs. */
 async function saveDraft(n: number, b: ActionBody) {
-  if (working.has(n)) return;
+  if (await isWorking(n)) return;
   await updateProject(n, (pr) => {
     assertOnB4(pr);
     const sb = board(pr);
-    if (b.stage !== sb.stage || working.has(n)) return;
+    if (b.stage !== sb.stage || sb.job) return;
     if (sb.stage === "board") {
       if (typeof b.text === "string") sb.drafts.revision = text(b.text);
       if (typeof b.reply === "string") sb.drafts.reply = text(b.reply);
@@ -396,11 +402,10 @@ async function saveDraft(n: number, b: ActionBody) {
 
 // ---------- view ----------
 
-/** What the shared screen shows. A job or drawing the server no longer runs (it was restarted) counts as failed. */
-export function b4View(n: number, pr: Project): B4View {
+/** What the shared screen shows. `on`: a job is running; a job or drawing nobody runs any more (its server stopped) counts as failed. */
+export function b4View(n: number, pr: Project, on: boolean): B4View {
   const hybrid = pr.phaseB?.hybrid;
   const sb = pr.phaseB?.storyboard ?? emptyStoryboard();
-  const on = isWorking(n);
   const clarify = sb.revisions.at(-1);
   return {
     hybrid: hybrid ? { name: hybrid.name, url: imageUrl(n, hybrid.imageFile, Date.parse(hybrid.setAt)) } : null,

@@ -2,6 +2,8 @@
 
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
+import { SETTINGS_TOPIC } from "@/lib/storage/topics";
+import { useLive } from "../useLive";
 
 interface ProjectSummary {
   serial: number;
@@ -37,11 +39,7 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
     if (h?.hybrids) setHybrids(h.hybrids);
   }, [headers]);
 
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 5000); // live progress
-    return () => clearInterval(id);
-  }, [load]);
+  useLive(load, (topic) => topic !== SETTINGS_TOPIC); // live progress of every project
 
   // Default link host: this browser's address, or the computer's LAN address so phones can reach it.
   const origins = [typeof window !== "undefined" ? window.location.origin : "", ...lan.map((ip) => `http://${ip}:${typeof window !== "undefined" ? window.location.port || "80" : ""}`)].filter(Boolean);
@@ -83,7 +81,8 @@ export default function ProjectsPanel({ headers }: { headers: () => Record<strin
       a.href = URL.createObjectURL(await r.blob());
       a.download = `project_${n}.zip`;
       a.click();
-      setMsg({ kind: "ok", text: `Downloaded project_${n}.zip. A copy was saved to ${r.headers.get("x-saved-to")}.` });
+      const copy = r.headers.get("x-saved-to");
+      setMsg({ kind: "ok", text: `Downloaded project_${n}.zip.${copy ? ` A copy was saved to ${copy}.` : ""}` });
     } catch (e) {
       setMsg({ kind: "err", text: (e as Error).message });
     } finally {

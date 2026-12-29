@@ -8,6 +8,7 @@ import {
 } from "@/lib/mechanisms/negotiation";
 import type { MechObject, Params, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import { saveHybrid } from "./save";
 
 type Texts = Settings["mechanisms"];
 type MechTexts = Pick<
@@ -183,7 +184,7 @@ export default function Negotiation() {
     const name = naming.trim() || current.title;
     setError("");
     try {
-      const r = await post<{ saved: string }>("/api/mechanisms/save", {
+      const r = await saveHybrid({
         mechanism: ID,
         ids,
         analysis: { axes: defs ? Object.values(defs) : [] },

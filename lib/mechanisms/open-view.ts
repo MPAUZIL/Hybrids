@@ -8,16 +8,15 @@
  * flat. The result is kept in mechanisms/open/<object>.json and .jpg; delete both to make it again.
  * Server only.
  */
-import { promises as fs } from "fs";
-import path from "path";
 import sharp from "sharp";
 import { askClaude } from "../claude";
 import { dataUrlToInline, generateImage, type InlineImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
+import { storage } from "../storage";
 import { getObject, objectForModel } from "./objects";
 
-const DIR = path.join(process.cwd(), "mechanisms", "open");
+const DIR = "mechanisms/open";
 
 interface Card {
   does: string;
@@ -45,8 +44,8 @@ function once<T>(make: (id: string) => Promise<T>) {
 
 const getCard = once(async (id: string): Promise<Card> => {
   const object = await getObject(id);
-  const json = path.join(DIR, `${object.id}.json`);
-  const kept: Card | null = await fs.readFile(json, "utf8").then(JSON.parse).catch(() => null);
+  const json = `${DIR}/${object.id}.json`;
+  const kept = await storage.readJson<Card>(json);
   if (kept?.does && kept.works) return kept;
 
   const [{ sideBySide: cfg }, photo] = await Promise.all([loadSettings(), objectForModel(id)]);
@@ -57,23 +56,23 @@ const getCard = once(async (id: string): Promise<Card> => {
     schema: { type: "object", additionalProperties: false, required: Object.keys(FIELDS), properties: FIELDS },
     content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo.data } }],
   });
-  await fs.mkdir(DIR, { recursive: true });
-  await fs.writeFile(json, JSON.stringify(card, null, 2));
+  await storage.writeJson(json, card);
   return card;
 });
 
 const getOpenView = once(async (id: string): Promise<InlineImage | null> => {
   const [object, card] = await Promise.all([getObject(id), getCard(id)]);
   if (!card.soft) return null;
-  const jpg = path.join(DIR, `${object.id}.jpg`);
-  const read = async (): Promise<InlineImage> => ({ mime: "image/jpeg", data: (await fs.readFile(jpg)).toString("base64") });
-  const kept = await read().catch(() => null);
-  if (kept) return kept;
+  const jpg = `${DIR}/${object.id}.jpg`;
+  const inline = (data: Buffer): InlineImage => ({ mime: "image/jpeg", data: data.toString("base64") });
+  const kept = await storage.readFile(jpg);
+  if (kept) return inline(kept);
 
   const [{ sideBySide: cfg }, photo] = await Promise.all([loadSettings(), objectForModel(id)]);
   const drawn = await generateImage({ text: fill(cfg.openPrompt, { name: object.name, open: card.open }), images: [photo], aspectRatio: "1:1" });
-  await fs.writeFile(jpg, await sharp(Buffer.from(dataUrlToInline(drawn).data, "base64")).resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer());
-  return read();
+  const made = await sharp(Buffer.from(dataUrlToInline(drawn).data, "base64")).resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
+  await storage.writeFile(jpg, made);
+  return inline(made);
 });
 
 /** The object's card as text for the prompts; empty when it could not be made, so that it never stops the pair. */

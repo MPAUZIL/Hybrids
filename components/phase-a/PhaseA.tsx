@@ -6,6 +6,8 @@ import { buildAnnotationSvg, labelsReady, pictureFrame } from "@/lib/phase-a/ann
 import { MAX_LABELS, type LabelEdit } from "@/lib/phase-a/labels";
 import { FEATURE_CATEGORIES, type FeatureCategory } from "@/lib/phase-a/types";
 import type { SessionView } from "@/lib/phase-a/types";
+import { projectTopic } from "@/lib/storage/topics";
+import { useLive } from "../useLive";
 import { call } from "./api";
 import { ChatInput, ChatLog } from "./Chat";
 import ObjectPicker from "./ObjectPicker";
@@ -27,6 +29,8 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
       setFatal((e as Error).message);
     }
   }, [project, p]);
+  /** Keeps the last step current; a moment without a connection must not replace the page with an error. */
+  const refresh = useCallback(async () => setView(await call(`/api/phase-a/session?project=${project}&p=${p}`)), [project, p]);
 
   useEffect(() => {
     fetch("/api/settings?scope=phaseA").then((r) => r.json()).then((j) => j.phaseA && setT(j.phaseA)).catch(() => {});
@@ -118,7 +122,7 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
 
       {me.stage === "features" && <FeaturesStage t={t} view={view} project={project} p={p} onView={setView} />}
 
-      {me.stage === "done" && <DoneScreen t={t} view={view} reload={load} />}
+      {me.stage === "done" && <DoneScreen t={t} view={view} reload={refresh} />}
 
       {error && <div className="error pa-error">{error}</div>}
     </div>
@@ -517,12 +521,9 @@ function FeaturesStage({ t, view, project, p, onView }: { t: T; view: SessionVie
 }
 
 /** Step 14: the phone part is over; invitation to meet the partner at the shared screen and keyboard. Export is on the admin page only. */
-function DoneScreen({ t, view, reload }: { t: T; view: SessionView; reload: () => void }) {
+function DoneScreen({ t, view, reload }: { t: T; view: SessionView; reload: () => Promise<void> }) {
   // Keep the partner's name current.
-  useEffect(() => {
-    const id = setInterval(reload, 4000);
-    return () => clearInterval(id);
-  }, [reload]);
+  useLive(reload, (topic) => topic === projectTopic(view.project));
 
   return (
     <main className="pa-done">

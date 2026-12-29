@@ -46,7 +46,7 @@ export async function PUT(req: Request) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json(
-      { error: `Could not save settings: ${msg}. On hosts with a read-only disk (such as Vercel), use Export and commit config/settings.json instead.` },
+      { error: `Could not save settings: ${msg}` },
       { status: 500 },
     );
   }

@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, fill, type Settings } from "@/lib/settings-defaults";
 import { ID, MAX_OWN, MAX_OWN_LENGTH, MAX_ROUNDS, SLIDER_STEPS, describeChange, type Design, type Dial } from "@/lib/mechanisms/side-by-side";
 import type { MechObject, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import { saveHybrid } from "./save";
 
 type Texts = Settings["mechanisms"];
 type OwnTexts = Omit<
@@ -38,7 +39,7 @@ interface Desk {
 }
 
 async function post<T>(what: string, body: unknown): Promise<T> {
-  const r = await fetch(what.startsWith("/") ? what : `/api/mechanisms/${ID}/${what}`, {
+  const r = await fetch(`/api/mechanisms/${ID}/${what}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -221,12 +222,12 @@ export default function SideBySide() {
   };
 
   const save = async () => {
-    if (!current?.image || naming === null || saving) return;
+    if (!current?.image || naming === null || saving || !ids) return;
     const name = naming.trim() || current.design.title;
     setError("");
     setSaving(true);
     try {
-      await post("/api/mechanisms/save", {
+      await saveHybrid({
         mechanism: ID,
         ids,
         name,

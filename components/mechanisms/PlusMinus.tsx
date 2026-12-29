@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import { FIRST_FORM, FIRST_USEFUL, FORMS, GROW, ID, MAX_SCALE, MAX_SHEETS, MAX_USE, MIN_SCALE, TURN } from "@/lib/mechanisms/plus-and-minus";
 import type { FlatPart, MechObject, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import { saveHybrid } from "./save";
 import { boxOf, contains, corners, drawPile, moveTo, nextLayer, toSheet, type Placed, type Sheet } from "./sheets";
 
 type Texts = Settings["mechanisms"];
@@ -411,7 +412,7 @@ export default function PlusMinus() {
     if (!k) return;
     setError("");
     try {
-      const r = await post<{ saved: string }>("/api/mechanisms/save", {
+      const r = await saveHybrid({
         mechanism: ID,
         ids: { A: obj.A.id, B: obj.B.id },
         analysis: { parts: sheets.filter((s) => !s.whole).map(({ side, name, look, size }) => ({ side, name, look, size })) },

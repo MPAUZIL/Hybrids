@@ -1,12 +1,11 @@
 /** Server-side state machine for steps 1–14. The participant page only sends actions; the server decides what comes next. */
 import path from "path";
-import { promises as fs } from "fs";
 import { loadSettings } from "../settings-store";
 import {
-  imagesDir,
   imageUrl,
   readProject,
   removeParticipantImages,
+  renameImage,
   safeFileName,
   updateParticipant,
 } from "./store";
@@ -103,7 +102,7 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         const ext = path.extname(p.object.imageFile) || ".jpg";
         const finalName = `${safeFileName(name)}_p${pid}${ext}`;
         if (finalName !== p.object.imageFile) {
-          await fs.rename(path.join(imagesDir(n), p.object.imageFile), path.join(imagesDir(n), finalName));
+          await renameImage(n, p.object.imageFile, finalName);
           p.object.imageFile = finalName;
         }
         p.object.imageUrlOrData = imageUrl(n, finalName);

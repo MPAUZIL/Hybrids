@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { loadSettings } from "./settings-store";
 
 export class GeminiError extends Error {
@@ -23,6 +24,9 @@ export const dataUrlToInline = (dataUrl: string): InlineImage => {
   if (!m) throw new Error("Invalid image data.");
   return { mime: m[1], data: m[2] };
 };
+
+/** Vercel refuses requests and answers over 4.5 MB, and a picture travels as text (a third larger): bigger ones become JPEG. */
+const MAX_BASE64 = 3_500_000;
 
 /** One Gemini image call: text + reference images in, one image (data URL) out. */
 export async function generateImage(opts: { text: string; images?: InlineImage[]; aspectRatio?: string; /** Gives up after this time. */ timeoutMs?: number }): Promise<string> {
@@ -60,5 +64,8 @@ export async function generateImage(opts: { text: string; images?: InlineImage[]
     throw new GeminiError(`Gemini did not return an image (${why}). Try again.`);
   }
   const mimeType = img.inlineData?.mimeType || img.inline_data?.mime_type || "image/png";
-  return `data:${mimeType};base64,${img.inlineData?.data || img.inline_data?.data}`;
+  const data = img.inlineData?.data || img.inline_data?.data || "";
+  if (data.length <= MAX_BASE64) return `data:${mimeType};base64,${data}`;
+  const jpg = await sharp(Buffer.from(data, "base64")).resize(2048, 2048, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 90 }).toBuffer();
+  return `data:image/jpeg;base64,${jpg.toString("base64")}`;
 }

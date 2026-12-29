@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import { ID, PARAMS } from "@/lib/mechanisms/clash";
 import { MethodMenu, ObjectColumn } from "./Shell";
+import { saveHybrid } from "./save";
 import type { MechObject, ObjectAnalysis, Params, Side, Variation, Version } from "@/lib/mechanisms/types";
 import ParamControl from "./ParamControl";
 
@@ -193,7 +194,7 @@ export default function Clash() {
     const name = naming.trim() || current.title;
     setError("");
     try {
-      const r = await post<{ saved: string }>("/api/mechanisms/save", {
+      const r = await saveHybrid({
         mechanism: ID,
         ids,
         analysis,

@@ -1,0 +1,7 @@
+{
+  "sql": [
+    "create table if not exists documents (key text primary key, data json not null, updated_at timestamptz not null default now())",
+    "create table if not exists files (key text primary key, data bytea not null, updated_at timestamptz not null default now())",
+    "create table if not exists leases (key text primary key, owner text not null, expires_at timestamptz not null)"
+  ]
+}

@@ -4,18 +4,16 @@
  * Gemini draws it from the cutout; the white is turned transparent so only the line remains.
  * Kept in mechanisms/lines/<object id>.png, so each object is drawn once.
  */
-import { promises as fs } from "fs";
-import path from "path";
 import sharp from "sharp";
 import { dataUrlToInline, generateImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
+import { storage } from "../storage";
 import { getObject, objectForModel } from "./objects";
 
-const DIR = path.join(process.cwd(), "mechanisms", "lines");
 const fileOf = (id: string) => {
   if (!/^[\w.\- ]+$/.test(id)) throw new Error("Unknown object.");
-  return path.join(DIR, `${id}.png`);
+  return `mechanisms/lines/${id}.png`;
 };
 export const lineUrl = (id: string, v = 0) => `/api/mechanisms/lines/${encodeURIComponent(id)}${v ? `?v=${v}` : ""}`;
 
@@ -48,12 +46,8 @@ export function lineDrawing(id: string, fresh = false): Promise<string> {
 async function draw(id: string, fresh: boolean): Promise<string> {
   const file = fileOf(id);
   if (!fresh) {
-    try {
-      const st = await fs.stat(file);
-      return lineUrl(id, Math.round(st.mtimeMs));
-    } catch {
-      /* not drawn yet */
-    }
+    const time = await storage.fileTime(file);
+    if (time !== null) return lineUrl(id, Math.round(time));
   }
   const { split } = await loadSettings();
   const obj = await getObject(id);
@@ -63,11 +57,12 @@ async function draw(id: string, fresh: boolean): Promise<string> {
     aspectRatio: "1:1",
   });
   const png = await lineToAlpha(Buffer.from(dataUrlToInline(out).data, "base64"));
-  await fs.mkdir(DIR, { recursive: true });
-  await fs.writeFile(file, png);
+  await storage.writeFile(file, png);
   return lineUrl(id, Date.now());
 }
 
 export async function readLinePng(id: string): Promise<Buffer> {
-  return fs.readFile(fileOf(id));
+  const png = await storage.readFile(fileOf(id));
+  if (!png) throw new Error("Unknown object.");
+  return png;
 }

@@ -6,10 +6,12 @@ import { act, StoryboardError } from "@/lib/phase-b/storyboard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** The AI work after the response counts too: the text, then up to seven pictures. */
+export const maxDuration = 300;
 
 /**
  * Step B4 on the shared screen. Body: { project, action, … }; the actions are in lib/phase-b/storyboard.ts.
- * AI work continues after the response; the screen follows it by polling /api/phase-b/state.
+ * AI work continues after the response; the screen follows it through /api/live and /api/phase-b/state.
  */
 export async function POST(req: Request) {
   try {

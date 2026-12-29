@@ -1,15 +1,16 @@
 /** Prepared identity objects (transparent cutouts) in mechanisms/objects/. Server only. */
-import { promises as fs } from "fs";
 import path from "path";
 import sharp from "sharp";
 import { keyOutBackground } from "../cutout";
 import { generateImage, dataUrlToInline, type InlineImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
+import { storage } from "../storage";
 import { galleryLabel, readGalleryFile } from "../phase-a/gallery";
 import type { MechObject } from "./types";
 
-export const OBJECTS_DIR = path.join(process.cwd(), "mechanisms", "objects");
+const PREFIX = "mechanisms/objects/";
+const keyOf = (id: string) => `${PREFIX}${safeId(id)}.png`;
 
 const idOf = (file: string) => path.basename(file, path.extname(file));
 const safeId = (id: string) => {
@@ -18,20 +19,17 @@ const safeId = (id: string) => {
 };
 
 export async function listObjects(): Promise<MechObject[]> {
-  let files: string[] = [];
-  try {
-    files = await fs.readdir(OBJECTS_DIR);
-  } catch {
-    return [];
-  }
-  return files
+  return (await storage.list(PREFIX))
+    .map((k) => k.slice(PREFIX.length))
     .filter((f) => f.toLowerCase().endsWith(".png"))
     .sort((a, b) => a.localeCompare(b))
     .map((f) => ({ id: idOf(f), name: galleryLabel(f), url: `/api/mechanisms/objects/${encodeURIComponent(idOf(f))}` }));
 }
 
 export async function readObjectPng(id: string): Promise<Buffer> {
-  return fs.readFile(path.join(OBJECTS_DIR, `${safeId(id)}.png`));
+  const png = await storage.readFile(keyOf(id));
+  if (!png) throw new Error("Unknown object.");
+  return png;
 }
 
 export async function getObject(id: string): Promise<MechObject> {
@@ -62,8 +60,7 @@ export async function prepareFromGallery(galleryFile: string): Promise<MechObjec
     aspectRatio: "",
   });
   const png = await keyOutBackground(Buffer.from(dataUrlToInline(isolated).data, "base64"));
-  await fs.mkdir(OBJECTS_DIR, { recursive: true });
   const id = idOf(galleryFile);
-  await fs.writeFile(path.join(OBJECTS_DIR, `${id}.png`), png);
+  await storage.writeFile(keyOf(id), png);
   return getObject(id);
 }

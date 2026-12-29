@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Addresses of this computer on the local network, so phones on the same Wi-Fi can open the links. */
 function lanAddresses() {
+  if (process.env.VERCEL) return [];
   return Object.values(os.networkInterfaces())
     .flat()
     .filter((i) => i && i.family === "IPv4" && !i.internal && !i.address.startsWith("169.254."))
@@ -20,27 +21,24 @@ function lanAddresses() {
 export async function GET(req: Request) {
   if (!isAdmin(req)) return NextResponse.json({ error: "Wrong admin password." }, { status: 401 });
   try {
-    const projects = [];
-    for (const n of (await listProjectNumbers()).reverse()) {
-      const p = await readProject(n);
-      projects.push({
-        serial: n,
-        projectId: p.projectId,
-        createdAt: p.createdAt,
-        hybrid: p.phaseB?.hybrid?.sourceId ?? "",
-        hybridName: p.phaseB?.hybrid?.name ?? "",
-        hybridLocked: !!p.phaseB?.storyboard?.versions.length,
-        participants: p.participants.map((x) => ({
-          id: x.participantId,
-          name: x.firstAndLastName,
-          stage: x.stage,
-          step: STAGE_STEP[x.stage],
-          objectName: x.object.name,
-          done: x.phaseACompleted,
-          updatedAt: x.updatedAt,
-        })),
-      });
-    }
+    const all = await Promise.all((await listProjectNumbers()).reverse().map(readProject));
+    const projects = all.map((p) => ({
+      serial: p.serial,
+      projectId: p.projectId,
+      createdAt: p.createdAt,
+      hybrid: p.phaseB?.hybrid?.sourceId ?? "",
+      hybridName: p.phaseB?.hybrid?.name ?? "",
+      hybridLocked: !!p.phaseB?.storyboard?.versions.length,
+      participants: p.participants.map((x) => ({
+        id: x.participantId,
+        name: x.firstAndLastName,
+        stage: x.stage,
+        step: STAGE_STEP[x.stage],
+        objectName: x.object.name,
+        done: x.phaseACompleted,
+        updatedAt: x.updatedAt,
+      })),
+    }));
     return NextResponse.json({ projects, lan: lanAddresses() });
   } catch (e) {
     return errorResponse(e);

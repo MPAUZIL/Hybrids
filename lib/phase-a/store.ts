@@ -1,17 +1,13 @@
-/**
- * File storage for Phase A: data/project_N/project.json plus data/project_N/images/.
- * Everything that touches the disk lives here, so it can later be swapped for a cloud database.
- */
-import { promises as fs } from "fs";
+/** Phase A projects in the storage: data/project_N/project.json plus the pictures in data/project_N/images/. */
 import path from "path";
+import { storage } from "../storage";
 import { emptyParticipant, type Participant, type Project } from "./types";
 
-export const DATA_DIR = path.join(process.cwd(), "data");
-export const EXPORT_DIR = path.join(process.cwd(), "exports");
-
-export const projectDir = (n: number) => path.join(DATA_DIR, `project_${n}`);
-export const imagesDir = (n: number) => path.join(projectDir(n), "images");
-const projectFile = (n: number) => path.join(projectDir(n), "project.json");
+const projectKey = (n: number) => `data/project_${n}/project.json`;
+const imageKey = (n: number, fileName: string) => {
+  if (!fileName || /[/\\]/.test(fileName) || fileName.startsWith(".")) throw new NotFoundError("Bad file name.");
+  return `data/project_${n}/images/${fileName}`;
+};
 
 export class NotFoundError extends Error {}
 
@@ -26,93 +22,48 @@ export function parseParticipantId(v: unknown): 1 | 2 {
   return n;
 }
 
-// One write at a time per project, so the two participants never overwrite each other.
-const locks = new Map<number, Promise<unknown>>();
-function withLock<T>(n: number, fn: () => Promise<T>): Promise<T> {
-  const prev = locks.get(n) ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  locks.set(n, next.catch(() => {}));
-  return next;
-}
-
-async function writeJson(file: string, data: unknown) {
-  const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
-  // On Windows, OneDrive or an antivirus can hold the file for a moment (EPERM / EBUSY / EACCES): retry briefly.
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await fs.rename(tmp, file);
-      return;
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
-      if (attempt >= 20 || !["EPERM", "EBUSY", "EACCES"].includes(code ?? "")) {
-        await fs.rm(tmp, { force: true }).catch(() => {});
-        throw e;
-      }
-      await new Promise((r) => setTimeout(r, 50 + attempt * 50));
-    }
-  }
-}
-
 export async function listProjectNumbers(): Promise<number[]> {
-  try {
-    return (await fs.readdir(DATA_DIR))
-      .map((d) => /^project_(\d+)$/.exec(d)?.[1])
-      .filter((x): x is string => !!x)
-      .map(Number)
-      .sort((a, b) => a - b);
-  } catch {
-    return [];
-  }
+  return (await storage.list("data/"))
+    .map((k) => /^data\/project_(\d+)\/project\.json$/.exec(k)?.[1])
+    .filter((x): x is string => !!x)
+    .map(Number)
+    .sort((a, b) => a - b);
 }
 
 export async function createProject(): Promise<Project> {
-  return withLock(0, async () => {
-    const nums = await listProjectNumbers();
-    const n = (nums.at(-1) ?? 0) + 1;
+  // Two at once: the second finds the number taken and goes on to the next.
+  for (let n = ((await listProjectNumbers()).at(-1) ?? 0) + 1; ; n++) {
     const project: Project = {
       projectId: `project_${n}`,
       serial: n,
       createdAt: new Date().toISOString(),
       participants: [emptyParticipant(1), emptyParticipant(2)],
     };
-    await fs.mkdir(imagesDir(n), { recursive: true });
-    await writeJson(projectFile(n), project);
-    return project;
-  });
-}
-
-export async function readProject(n: number): Promise<Project> {
-  try {
-    return JSON.parse(await fs.readFile(projectFile(n), "utf8")) as Project;
-  } catch {
-    throw new NotFoundError(`project_${n} does not exist. Create it on the admin page.`);
+    if (await storage.createJson(projectKey(n), project)) return project;
   }
 }
 
-/** Reads the project, lets `fn` change it, and writes it back (serialized per project). */
-export function updateProject(n: number, fn: (project: Project) => void | Promise<void>): Promise<Project> {
-  return withLock(n, async () => {
-    const project = await readProject(n);
-    await fn(project);
-    await writeJson(projectFile(n), project);
-    return project;
-  });
-}
+const found = (n: number, project: Project | null) => {
+  if (!project) throw new NotFoundError(`project_${n} does not exist. Create it on the admin page.`);
+  return project;
+};
 
-/** Reads the project, lets `fn` change one participant, and writes it back (serialized per project). */
+export const readProject = async (n: number): Promise<Project> => found(n, await storage.readJson<Project>(projectKey(n)));
+
+/** Reads the project, lets `fn` change it, and writes it back (one at a time per project). */
+export const updateProject = async (n: number, fn: (project: Project) => void | Promise<void>): Promise<Project> =>
+  found(n, await storage.updateJson<Project>(projectKey(n), fn));
+
+/** Reads the project, lets `fn` change one participant, and writes it back (one at a time per project). */
 export function updateParticipant(
   n: number,
   pid: 1 | 2,
   fn: (p: Participant, project: Project) => void | Promise<void>,
 ): Promise<Project> {
-  return withLock(n, async () => {
-    const project = await readProject(n);
+  return updateProject(n, async (project) => {
     const p = project.participants[pid - 1];
     await fn(p, project);
     p.updatedAt = new Date().toISOString();
-    await writeJson(projectFile(n), project);
-    return project;
   });
 }
 
@@ -126,28 +77,24 @@ export function safeFileName(name: string, fallback = "object") {
   return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(s) || !s ? fallback : s;
 }
 
-export async function writeImage(n: number, fileName: string, data: Buffer) {
-  await fs.mkdir(imagesDir(n), { recursive: true });
-  await fs.writeFile(path.join(imagesDir(n), fileName), data);
-}
+export const writeImage = (n: number, fileName: string, data: Buffer) => storage.writeFile(imageKey(n, fileName), data);
 
 export async function readImage(n: number, fileName: string): Promise<Buffer> {
-  if (fileName.includes("/") || fileName.includes("\\") || fileName.startsWith(".")) throw new NotFoundError("Bad file name.");
-  return fs.readFile(path.join(imagesDir(n), fileName));
+  const data = await storage.readFile(imageKey(n, fileName));
+  if (!data) throw new NotFoundError(`${fileName} does not exist.`);
+  return data;
 }
 
-export async function removeImage(n: number, fileName: string) {
-  if (!fileName || fileName.includes("/") || fileName.includes("\\")) return;
-  await fs.rm(path.join(imagesDir(n), fileName), { force: true });
+export async function renameImage(n: number, from: string, to: string) {
+  if (!(await storage.renameFile(imageKey(n, from), imageKey(n, to)))) throw new NotFoundError(`${from} does not exist.`);
 }
 
 /** Deletes every file of a participant (used when they decline consent). */
 export async function removeParticipantImages(n: number, pid: 1 | 2) {
-  try {
-    for (const f of await fs.readdir(imagesDir(n))) {
-      if (f.startsWith(`p${pid}_`) || f.endsWith(`_p${pid}${path.extname(f)}`)) await fs.rm(path.join(imagesDir(n), f), { force: true });
-    }
-  } catch {}
+  for (const key of await storage.list(`data/project_${n}/images/`)) {
+    const f = path.posix.basename(key);
+    if (f.startsWith(`p${pid}_`) || f.endsWith(`_p${pid}${path.extname(f)}`)) await storage.removeFile(key);
+  }
 }
 
 export const imageUrl = (n: number, fileName: string, version = Date.now()) =>

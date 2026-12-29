@@ -5,21 +5,19 @@
  * Kept in mechanisms/layers/<object id>/, so each object is made once. The list is saved before
  * the pictures, so if one picture fails, only the missing ones are drawn on the next try.
  */
-import { promises as fs } from "fs";
-import path from "path";
 import sharp from "sharp";
 import { askClaude } from "../claude";
 import { keyOutBackground } from "../cutout";
 import { dataUrlToInline, generateImage, type InlineImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
+import { storage } from "../storage";
 import { getObject, objectForModel } from "./objects";
 import type { FlatPart } from "./types";
 
-const ROOT = path.join(process.cwd(), "mechanisms", "layers");
 const dirOf = (id: string) => {
   if (!/^[\w.\- ]+$/.test(id) || /^\.+$/.test(id)) throw new Error("Unknown object.");
-  return path.join(ROOT, id);
+  return `mechanisms/layers/${id}`;
 };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "part";
 
@@ -44,8 +42,6 @@ interface SavedPart extends Omit<FlatPart, "url"> {
   file: string;
 }
 
-const exists = (f: string) => fs.access(f).then(() => true, () => false);
-
 // One run at a time per object, so two quick clicks don't pay twice.
 const running = new Map<string, Promise<FlatPart[]>>();
 
@@ -58,24 +54,18 @@ async function run(id: string): Promise<FlatPart[]> {
   const dir = dirOf(id);
   const obj = await getObject(id);
   const { plusMinus: cfg } = await loadSettings();
-  const listFile = path.join(dir, "parts.json");
+  const listKey = `${dir}/parts.json`;
 
-  let parts: SavedPart[] = [];
-  try {
-    parts = JSON.parse(await fs.readFile(listFile, "utf8")).parts;
-  } catch {
-    /* not made yet */
-  }
+  let parts = (await storage.readJson<{ parts: SavedPart[] }>(listKey))?.parts ?? [];
   if (!parts.length) {
     parts = await findParts(id, obj.name, cfg);
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(listFile, JSON.stringify({ parts }, null, 2));
+    await storage.writeJson(listKey, { parts });
   }
 
   const results = await Promise.allSettled(
     parts.map(async (p) => {
-      const file = path.join(dir, p.file);
-      if (await exists(file)) return;
+      const file = `${dir}/${p.file}`;
+      if ((await storage.fileTime(file)) !== null) return;
       const draw = async () => {
         const out = await generateImage({
           text: fill(cfg.partPrompt, { objectName: obj.name, part: p.name, look: p.look }),
@@ -85,7 +75,7 @@ async function run(id: string): Promise<FlatPart[]> {
         return keyOutBackground(Buffer.from(dataUrlToInline(out).data, "base64"), 768);
       };
       // Gemini sometimes answers without a picture; one more try usually brings it.
-      await fs.writeFile(file, await draw().catch(draw));
+      await storage.writeFile(file, await draw().catch(draw));
     }),
   );
   const failed = results.find((r) => r.status === "rejected");
@@ -118,8 +108,8 @@ async function findParts(id: string, name: string, cfg: Awaited<ReturnType<typeo
 
 /** One part on white, not see-through, for the image model. */
 export async function partForModel(id: string, name: string): Promise<InlineImage> {
-  const { parts } = JSON.parse(await fs.readFile(path.join(dirOf(id), "parts.json"), "utf8")) as { parts: SavedPart[] };
-  const part = parts.find((p) => p.name === name);
+  const saved = await storage.readJson<{ parts: SavedPart[] }>(`${dirOf(id)}/parts.json`);
+  const part = saved?.parts.find((p) => p.name === name);
   if (!part) throw new Error("Unknown part.");
   const jpg = await sharp(await readLayerPng(id, part.file)).flatten({ background: "#ffffff" }).jpeg({ quality: 88 }).toBuffer();
   return { mime: "image/jpeg", data: jpg.toString("base64") };
@@ -127,5 +117,7 @@ export async function partForModel(id: string, name: string): Promise<InlineImag
 
 export async function readLayerPng(id: string, file: string): Promise<Buffer> {
   if (!/^\w+\.png$/.test(file)) throw new Error("Unknown part.");
-  return fs.readFile(path.join(dirOf(id), file));
+  const png = await storage.readFile(`${dirOf(id)}/${file}`);
+  if (!png) throw new Error("Unknown part.");
+  return png;
 }

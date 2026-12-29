@@ -1,29 +1,25 @@
 /** Phase B shared screen: which project it shows, the little it may show about each participant, and the Phase B steps. */
-import path from "path";
-import { promises as fs } from "fs";
 import { labelsReady } from "../phase-a/annotate";
-import { DATA_DIR, listProjectNumbers, readProject, updateProject } from "../phase-a/store";
+import { listProjectNumbers, readProject, updateProject } from "../phase-a/store";
 import { PHASE_B_STEPS, STAGE_STEP, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
 import type { Settings } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
-import { b4View } from "./storyboard";
+import { storage } from "../storage";
+import { b4View, isWorking } from "./storyboard";
 import type { B4View } from "./types";
 
-const FILE = path.join(DATA_DIR, "shared-screen.json");
+const KEY = "data/shared-screen.json";
 
 /** The project on the shared screen: the one chosen on the admin page, else the newest. `null` = waiting for a project. */
 export async function getActiveProject(): Promise<number | null> {
-  try {
-    const j = JSON.parse(await fs.readFile(FILE, "utf8")) as { project: number | null };
-    if (j.project === null) return null;
-    if ((await listProjectNumbers()).includes(j.project)) return j.project;
-  } catch {}
-  return (await listProjectNumbers()).at(-1) ?? null;
+  const [chosen, projects] = await Promise.all([storage.readJson<{ project: number | null }>(KEY), listProjectNumbers()]);
+  if (chosen?.project === null) return null;
+  if (chosen && projects.includes(chosen.project)) return chosen.project;
+  return projects.at(-1) ?? null;
 }
 
 export async function setActiveProject(project: number | null) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify({ project, setAt: new Date().toISOString() }, null, 2));
+  await storage.writeJson(KEY, { project, setAt: new Date().toISOString() });
 }
 
 export interface ScreenParticipant {
@@ -75,6 +71,8 @@ export async function screenState(): Promise<ScreenState> {
   const { phaseB: t } = await loadSettings();
   const n = await getActiveProject();
   if (n === null) return { project: null, mode: "idle", participants: [], t };
+  // Asked before the project is read: a job that ends in between then shows as running for a moment, not as failed.
+  let working = await isWorking(n);
   let project = await readProject(n);
   const participants = project.participants.map(forScreen);
   if (!participants.every((p) => p.done)) return { project: n, mode: "phaseA", participants, t };
@@ -87,7 +85,8 @@ export async function screenState(): Promise<ScreenState> {
       pr.phaseB.steps[step] ??= { startedAt: new Date().toISOString() };
     });
   }
-  return { project: n, mode: step, participants, t, ...(step === "B4" && { b4: b4View(n, project) }) };
+  if (step === "B4" && !working) working = await isWorking(n); // it may have started in between
+  return { project: n, mode: step, participants, t, ...(step === "B4" && { b4: b4View(n, project, working) }) };
 }
 
 export class ScreenError extends Error {}

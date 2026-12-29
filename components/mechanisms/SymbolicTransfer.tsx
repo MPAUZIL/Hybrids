@@ -8,6 +8,7 @@ import {
 } from "@/lib/mechanisms/symbolic-transfer";
 import type { MechObject, Params, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import { saveHybrid } from "./save";
 import ParamControl from "./ParamControl";
 
 type Texts = Settings["mechanisms"];
@@ -154,7 +155,7 @@ export default function SymbolicTransfer() {
     const name = naming.trim() || current.title;
     setError("");
     try {
-      const r = await post<{ saved: string }>("/api/mechanisms/save", {
+      const r = await saveHybrid({
         mechanism: ID,
         ids,
         analysis,
