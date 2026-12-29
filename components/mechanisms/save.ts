@@ -1,6 +1,8 @@
 "use client";
 
 import type { Side, Version } from "@/lib/mechanisms/types";
+import type { ScreenState } from "@/lib/phase-b/screen";
+import type { MechanismSession } from "./session";
 
 /** Vercel refuses requests over 4.5 MB. */
 const MAX_BYTES = 4_000_000;
@@ -32,13 +34,24 @@ async function send(dataUrl: string): Promise<string> {
   return (await answer<{ upload: string }>(r)).upload;
 }
 
-/** Saves a hybrid with all its versions. The pictures go first, one per request, because together they are too large for one. */
-export async function saveHybrid(body: { mechanism: string; ids: Record<Side, string>; name: string; chosenId: string; analysis: unknown; versions: Version[] }): Promise<{ saved: string }> {
+/**
+ * Saves an object with all its versions: in step B3 to the pair's bank, at /mechanisms to data/hybrids/.
+ * The pictures go first, one per request, because together they are too large for one.
+ */
+export async function saveHybrid(
+  session: MechanismSession | null,
+  body: { mechanism: string; ids: Record<Side, string>; name: string; request: string; chosenId: string; analysis: unknown; versions: Version[] },
+): Promise<void> {
   const versions: Version[] = [];
   for (const v of body.versions) {
     const [image, source] = await Promise.all([v.image, v.source].map((x) => (x?.startsWith("data:image/") ? send(x) : undefined)));
     versions.push({ ...v, image, source });
   }
-  const r = await fetch("/api/mechanisms/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, versions }) });
-  return answer(r);
+  const r = await fetch(session ? "/api/phase-b/mechanisms" : "/api/mechanisms/save", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...body, versions, ...(session && { project: session.project, action: "product" }) }),
+  });
+  const j = await answer<ScreenState>(r);
+  session?.onSaved(j);
 }

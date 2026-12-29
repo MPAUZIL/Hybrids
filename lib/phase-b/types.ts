@@ -15,9 +15,41 @@ export interface HybridObject {
   imageFile: string;
   description: string;
   mechanism: string;
-  /** Folder in data/hybrids/ it was copied from. */
+  /** Its id in the bank of products (step B3); in older projects, a folder in data/hybrids/. */
   sourceId: string;
   setAt: string;
+}
+
+/** Step B3: an object the pair approved in one of the mechanisms. */
+export interface Product {
+  id: number;
+  mechanism: string;
+  name: string;
+  namedBy: "participants" | "Claude" | "";
+  description: string;
+  imageFile: string;
+  createdAt: string;
+  /** What the mechanism found in the two objects. */
+  analysis: unknown;
+  chosenVersion: string;
+  /** Everything made in the same work, with its settings. `source` is what it was made from (the box, the strips or the pile). */
+  versions: { id: string; label: string; title: string; description: string; params: Record<string, string | number>; idea: string; file: string; source?: string; error?: string }[];
+  /** Given by the browser, so that a double click saves one product. */
+  request: string;
+}
+
+/** One entry into a mechanism. `closedAt` is missing when the page was reloaded or closed meanwhile. */
+export interface MechanismVisit {
+  mechanism: string;
+  openedAt: string;
+  closedAt?: string;
+  productId?: number;
+}
+
+/** What the shared screen receives for step B3. */
+export interface B3View {
+  methods: { id: string; name: string; principle: string }[];
+  products: { id: number; name: string; description: string; method: string; url: string }[];
 }
 
 export interface FollowUp {

@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import sharp from "sharp";
 import { buildAnnotationSvg } from "./annotate";
 import { loadSettings } from "../settings-store";
-import { addStoryboard } from "../phase-b/export";
+import { addProducts, addStoryboard } from "../phase-b/export";
 import { readImage, readProject } from "./store";
 import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
 
@@ -114,11 +114,12 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     if (rendering) {
       try {
         const pic = await readImage(n, rendering.file);
-        const picName = `studio_picture_${id}.jpg`;
+        const png = rendering.file.endsWith(".png");
+        const picName = `studio_picture_${id}.${png ? "png" : "jpg"}`;
         folder.file(picName, pic);
         const f = p.object.physicalFeatures;
         folder.file(`labelled_picture_${id}.svg`, buildAnnotationSvg(f, { href: picName, width: rendering.w, height: rendering.h, background: rendering.bg }));
-        const inline = buildAnnotationSvg(f, { href: `data:image/jpeg;base64,${pic.toString("base64")}`, width: rendering.w, height: rendering.h, background: rendering.bg });
+        const inline = buildAnnotationSvg(f, { href: `data:image/${png ? "png" : "jpeg"};base64,${pic.toString("base64")}`, width: rendering.w, height: rendering.h, background: rendering.bg });
         folder.file(`labelled_picture_${id}.png`, await sharp(Buffer.from(inline)).png().toBuffer());
       } catch (e) {
         console.warn(`[phase-a] export: labelled picture for p${id} failed:`, e);
@@ -184,6 +185,7 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
   styleHeader(bs);
   folder.file("phase_b.xlsx", await toBuffer(bwb));
 
+  await addProducts(folder, n, project);
   await addStoryboard(folder, n, project, phaseB);
 
   folder.file("project.json", JSON.stringify(project, null, 2));

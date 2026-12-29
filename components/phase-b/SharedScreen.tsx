@@ -6,6 +6,8 @@ import type { ScreenParticipant, ScreenState } from "@/lib/phase-b/screen";
 import { projectTopic, SCREEN_TOPIC, SETTINGS_TOPIC } from "@/lib/storage/topics";
 import { useLive } from "../useLive";
 import BeachFilm from "./BeachFilm";
+import Header from "./Header";
+import Mechanisms from "./Mechanisms";
 import Storyboard from "./Storyboard";
 
 const TOTAL_STEPS = 14;
@@ -65,14 +67,11 @@ export default function SharedScreen() {
   };
 
   const t = state?.t;
+  // The mechanisms take the whole screen.
+  if (state?.mode === "B3" && state.b3) return <Mechanisms key={state.project} project={state.project!} b3={state.b3} t={state.t} onState={show} reload={load} />;
   return (
     <main className="pb-screen">
-      <header className="pb-head">
-        <h1>
-          Mediating <span>Hybrids</span>
-        </h1>
-        {state?.project ? <small>Project {state.project}</small> : null}
-      </header>
+      <Header project={state?.project} />
       {!state || !t || state.mode === "idle" ? (
         <section className="pb-idle">
           <h2>{t?.idleTitle ?? "Welcome"}</h2>

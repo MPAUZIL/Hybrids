@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useContext, useEffect, useRef, useState, type PointerEvent } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import { FIRST_FORM, FIRST_USEFUL, FORMS, GROW, ID, MAX_SCALE, MAX_SHEETS, MAX_USE, MIN_SCALE, TURN } from "@/lib/mechanisms/plus-and-minus";
 import type { FlatPart, MechObject, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 import { boxOf, contains, corners, drawPile, moveTo, nextLayer, toSheet, type Placed, type Sheet } from "./sheets";
 
 type Texts = Settings["mechanisms"];
@@ -71,6 +73,7 @@ async function post<T>(url: string, body: unknown): Promise<T> {
  * them out; Gemini turns the pile into one object, and they can go on and make more.
  */
 export default function PlusMinus() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [tx, setTx] = useState<PmTexts>(DEFAULT_SETTINGS.plusMinus);
   const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
@@ -96,8 +99,6 @@ export default function PlusMinus() {
   /** Claude's ideas for each pile (by its picture), so they are asked for once. */
   const ideas = useRef(new Map<string, string[]>());
   const [kept, setKept] = useState<Version[]>([]);
-  const [naming, setNaming] = useState<string | null>(null);
-  const [saved, setSaved] = useState("");
   /** Kept objects remember their pile and use, so the scale and "Again" work on them too. */
   const piles = useRef(new Map<string, { pile: Placed[]; use?: string }>());
   const count = useRef(0);
@@ -113,7 +114,7 @@ export default function PlusMinus() {
         if (j.plusMinus) setTx((x) => ({ ...x, ...j.plusMinus }));
       })
       .catch(() => {});
-    loadPair().then(setObj).catch((e) => setError(String(e)));
+    loadPair(session).then(setObj).catch((e) => setError(String(e)));
   }, []);
 
   const ready = sheets.length > 0;
@@ -406,30 +407,23 @@ export default function PlusMinus() {
     });
   };
 
-  const save = async () => {
-    if (naming === null || !obj) return;
-    const k = keep() ?? (kept.length ? { v: kept[kept.length - 1], all: kept } : null);
+  const save = async (name: string, request: string) => {
+    if (!obj) return;
+    const k = keep();
     if (!k) return;
-    setError("");
-    try {
-      const r = await saveHybrid({
-        mechanism: ID,
-        ids: { A: obj.A.id, B: obj.B.id },
-        analysis: { parts: sheets.filter((s) => !s.whole).map(({ side, name, look, size }) => ({ side, name, look, size })) },
-        versions: k.all,
-        chosenId: k.v.id,
-        name: naming.trim() || k.v.title,
-      });
-      setSaved(r.saved);
-      setNaming(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids: { A: obj.A.id, B: obj.B.id },
+      analysis: { parts: sheets.filter((s) => !s.whole).map(({ side, name, look, size }) => ({ side, name, look, size })) },
+      versions: k.all,
+      chosenId: k.v.id,
+      name,
+      request,
+    });
   };
 
   const busy = !!result && !result.image && !result.error;
   const locked = !!result;
-  const canSave = !!result?.image || (!busy && kept.length > 0);
 
   /** A copy in the pile (layer ≥ 0), a sheet at the side (−1), or a new copy on its way in (held). */
   const sheetEl = (placed: Placed, layer: number) => {
@@ -533,7 +527,7 @@ export default function PlusMinus() {
 
   return (
     <div className="cl">
-      <MethodMenu active={6} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={6} title={t.menuTitle} made={pile.length > 0 || kept.length > 0 || !!result} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -727,35 +721,7 @@ export default function PlusMinus() {
                 <button className="primary" onClick={() => makeObject()} disabled={!both || locked} title={both ? undefined : tx.needText}>
                   {tx.objectButton}
                 </button>
-                {naming === null ? (
-                  <button
-                    className="ghost"
-                    disabled={!canSave}
-                    onClick={() => setNaming(result?.image && !result.keptId ? `Object ${kept.length + 1}` : (kept.find((v) => v.id === result?.keptId) ?? kept[kept.length - 1]).title)}
-                  >
-                    {t.saveButton}
-                  </button>
-                ) : (
-                  <form
-                    className="cl-name"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      save();
-                    }}
-                  >
-                    <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                    <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                    <div className="row">
-                      <button className="primary" type="submit">
-                        {t.saveConfirmButton}
-                      </button>
-                      <button className="link" type="button" onClick={() => setNaming(null)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                )}
-                {saved && naming === null && <small className="cl-saved">{t.savedText}</small>}
+                <Finish t={t} disabled={!result?.image} save={save} />
               </div>
             </section>
           </>

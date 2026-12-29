@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import {
   ID, MAX_CUSTOM, MIDDLE, SEP, STOPS, axisKeys, changedAxes, initialParams,
@@ -8,7 +8,9 @@ import {
 } from "@/lib/mechanisms/negotiation";
 import type { MechObject, Params, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 
 type Texts = Settings["mechanisms"];
 type MechTexts = Pick<
@@ -41,6 +43,7 @@ function Spinner({ text }: { text?: string }) {
  * choices" starts the negotiation again from the middle.
  */
 export default function Negotiation() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [m, setM] = useState<MechTexts>(DEFAULT_SETTINGS.negotiation);
   const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
@@ -58,8 +61,6 @@ export default function Negotiation() {
   const [quality, setQuality] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
-  const [naming, setNaming] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/settings?scope=mechanisms")
@@ -69,7 +70,7 @@ export default function Negotiation() {
         if (j.negotiation) setM(j.negotiation);
       })
       .catch(() => {});
-    loadPair()
+    loadPair(session)
       .then(setObj)
       .catch((e) => setError(String(e)));
   }, []);
@@ -93,7 +94,6 @@ export default function Negotiation() {
   };
 
   const edit = (f: (d: Params) => Params) => {
-    setSaved("");
     setDraft(f);
   };
 
@@ -166,7 +166,6 @@ export default function Negotiation() {
     setVersions((vs) => [...vs, v]);
     setCurrentId(v.id);
     setBase(v.params);
-    setSaved("");
     // The new version evolves from the one on screen (after "Reset all choices" it starts afresh).
     const evolve = base && current?.image;
     await draw(v, evolve ? current.image : undefined, evolve ? current.params : undefined);
@@ -176,28 +175,19 @@ export default function Negotiation() {
     setCurrentId(v.id);
     setDraft({ ...v.params });
     setBase(v.params);
-    setSaved("");
   };
 
-  const save = async () => {
-    if (!current?.image || naming === null) return;
-    const name = naming.trim() || current.title;
-    setError("");
-    try {
-      const r = await saveHybrid({
-        mechanism: ID,
-        ids,
-        analysis: { axes: defs ? Object.values(defs) : [] },
-        versions,
-        chosenId: current.id,
-        name,
-      });
-      setNaming(null);
-      setVersions((vs) => vs.map((x) => (x.id === current.id ? { ...x, title: name } : x)));
-      setSaved(r.saved);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const save = async (name: string, request: string) => {
+    if (!current?.image) return;
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids,
+      analysis: { axes: defs ? Object.values(defs) : [] },
+      versions,
+      chosenId: current.id,
+      name,
+      request,
+    });
   };
 
   const pending = !!current && !current.image && !current.error;
@@ -238,7 +228,7 @@ export default function Negotiation() {
 
   return (
     <div className={`cl ng${defs ? " playing" : ""}`}>
-      <MethodMenu active={5} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={5} title={t.menuTitle} made={analysing || !!defs} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -366,35 +356,7 @@ export default function Negotiation() {
               <button className="link cl-reset" disabled={atStart} onClick={resetAll}>
                 {m.resetAllButton}
               </button>
-              {naming === null ? (
-                <button
-                  className="ghost"
-                  disabled={!current?.image}
-                  onClick={() => current && setNaming(current.title.replace(/ · v\d+$/, ""))}
-                >
-                  {t.saveButton}
-                </button>
-              ) : (
-                <form
-                  className="cl-name"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    save();
-                  }}
-                >
-                  <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                  <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                  <div className="row">
-                    <button className="primary" type="submit">
-                      {t.saveConfirmButton}
-                    </button>
-                    <button className="link" type="button" onClick={() => setNaming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-              {saved && naming === null && <small className="cl-saved">{t.savedText}</small>}
+              <Finish t={t} disabled={!current?.image} save={save} />
             </div>
           </section>
         )}

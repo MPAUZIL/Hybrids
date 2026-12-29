@@ -1,5 +1,5 @@
 /** Phase A data model. Safe to import from client and server. */
-import type { HybridObject, Storyboard } from "../phase-b/types";
+import type { HybridObject, MechanismVisit, Product, Storyboard } from "../phase-b/types";
 
 export type Stage = "consent" | "name" | "identity" | "object" | "story" | "analysis" | "features" | "done";
 
@@ -104,12 +104,12 @@ export interface Project {
   serial: number;
   createdAt: string;
   participants: [Participant, Participant];
-  /** Phase B on the shared screen: when each step started and ended, the pair's hybrid object and their storyboard (B4). */
-  phaseB?: { steps: Partial<Record<PhaseBStep, { startedAt: string; completedAt?: string }>>; hybrid?: HybridObject; storyboard?: Storyboard };
+  /** Phase B on the shared screen: when each step started and ended, the objects they made and chose (B3) and their storyboard (B4). */
+  phaseB?: { steps: Partial<Record<PhaseBStep, { startedAt: string; completedAt?: string }>>; products?: Product[]; mechanismVisits?: MechanismVisit[]; hybrid?: HybridObject; storyboard?: Storyboard };
 }
 
-/** Phase B steps in order; B3 (the mechanisms) is not connected yet. After the last one the shared screen shows a placeholder until more are specified. */
-export const PHASE_B_STEPS = ["B1", "B2", "B4"] as const;
+/** Phase B steps in order. After the last one the shared screen shows a placeholder until more are specified. */
+export const PHASE_B_STEPS = ["B1", "B2", "B3", "B4"] as const;
 export type PhaseBStep = (typeof PHASE_B_STEPS)[number];
 
 export const emptyFeatures = (): PhysicalFeatures => ({ parts: [], materials: [], colours: [], textures: [] });

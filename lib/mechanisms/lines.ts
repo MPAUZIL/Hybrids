@@ -2,19 +2,16 @@
  * Method 3 (Split) on the server: the abstracted version of an object, a black line drawing in the
  * manner of Andrea Branzi's little men (few, bold, even lines on white, no fills, no colour).
  * Gemini draws it from the cutout; the white is turned transparent so only the line remains.
- * Kept in mechanisms/lines/<object id>.png, so each object is drawn once.
+ * Kept with the object (see placeOf), so each object is drawn once.
  */
 import sharp from "sharp";
 import { dataUrlToInline, generateImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { storage } from "../storage";
-import { getObject, objectForModel } from "./objects";
+import { getObject, objectForModel, placeOf } from "./objects";
 
-const fileOf = (id: string) => {
-  if (!/^[\w.\- ]+$/.test(id)) throw new Error("Unknown object.");
-  return `mechanisms/lines/${id}.png`;
-};
+const fileOf = (id: string) => `${placeOf("lines", id)}.png`;
 export const lineUrl = (id: string, v = 0) => `/api/mechanisms/lines/${encodeURIComponent(id)}${v ? `?v=${v}` : ""}`;
 
 /** Dark pixels become opaque black, light ones transparent (soft at the edge of the line). */

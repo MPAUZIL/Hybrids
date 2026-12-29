@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import {
   DEFAULT_PARAMS, ID, PARAMS, SEP, featureKey, splitLabels,
@@ -8,7 +8,9 @@ import {
 } from "@/lib/mechanisms/symbolic-transfer";
 import type { MechObject, Params, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 import ParamControl from "./ParamControl";
 
 type Texts = Settings["mechanisms"];
@@ -45,6 +47,7 @@ function Spinner({ text }: { text?: string }) {
  * between sculptural and functional, and the ceramic; Gemini makes each version as one neutral ceramic object.
  */
 export default function SymbolicTransfer() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [m, setM] = useState<MechTexts>(DEFAULT_SETTINGS.symbolicTransfer);
   const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
@@ -54,8 +57,6 @@ export default function SymbolicTransfer() {
   const [currentId, setCurrentId] = useState("");
   const [draft, setDraft] = useState<Params>({ ...DEFAULT_PARAMS });
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
-  const [naming, setNaming] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/settings?scope=mechanisms")
@@ -65,7 +66,7 @@ export default function SymbolicTransfer() {
         if (j.symbolicTransfer) setM(j.symbolicTransfer);
       })
       .catch(() => {});
-    loadPair()
+    loadPair(session)
       .then(setObj)
       .catch((e) => setError(String(e)));
   }, []);
@@ -87,7 +88,6 @@ export default function SymbolicTransfer() {
   };
 
   const setParam = (key: string, value: string | number) => {
-    setSaved("");
     setDraft((d) => ({ ...d, [key]: value }));
   };
 
@@ -138,7 +138,6 @@ export default function SymbolicTransfer() {
     };
     setVersions((vs) => [...vs, v]);
     setCurrentId(v.id);
-    setSaved("");
     // Same neutral object: the new version evolves from the one on screen.
     const keep = current?.image && current.params.neutral === draft.neutral;
     await draw(v, keep ? current.image : undefined, keep ? current.params : undefined);
@@ -147,28 +146,19 @@ export default function SymbolicTransfer() {
   const select = (v: Version) => {
     setCurrentId(v.id);
     setDraft({ ...v.params });
-    setSaved("");
   };
 
-  const save = async () => {
-    if (!current?.image || naming === null) return;
-    const name = naming.trim() || current.title;
-    setError("");
-    try {
-      const r = await saveHybrid({
-        mechanism: ID,
-        ids,
-        analysis,
-        versions,
-        chosenId: current.id,
-        name,
-      });
-      setNaming(null);
-      setVersions((vs) => vs.map((x) => (x.id === current.id ? { ...x, title: name } : x)));
-      setSaved(r.saved);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const save = async (name: string, request: string) => {
+    if (!current?.image) return;
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids,
+      analysis,
+      versions,
+      chosenId: current.id,
+      name,
+      request,
+    });
   };
 
   const changed = current ? !sameParams(current.params, draft) : false;
@@ -219,7 +209,7 @@ export default function SymbolicTransfer() {
 
   return (
     <div className={`cl st${analysis ? " playing" : ""}`}>
-      <MethodMenu active={4} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={4} title={t.menuTitle} made={analysing || !!analysis} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -315,35 +305,7 @@ export default function SymbolicTransfer() {
               <button className={`link cl-reset${changed ? "" : " off"}`} onClick={() => current && setDraft({ ...current.params })}>
                 Reset changes
               </button>
-              {naming === null ? (
-                <button
-                  className="ghost"
-                  disabled={!current?.image}
-                  onClick={() => current && setNaming(current.title.replace(/ · v\d+$/, ""))}
-                >
-                  {t.saveButton}
-                </button>
-              ) : (
-                <form
-                  className="cl-name"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    save();
-                  }}
-                >
-                  <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                  <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                  <div className="row">
-                    <button className="primary" type="submit">
-                      {t.saveConfirmButton}
-                    </button>
-                    <button className="link" type="button" onClick={() => setNaming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-              {saved && naming === null && <small className="cl-saved">{t.savedText}</small>}
+              <Finish t={t} disabled={!current?.image} save={save} />
             </div>
           </section>
         )}

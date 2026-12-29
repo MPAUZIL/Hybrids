@@ -1,7 +1,7 @@
 /**
  * Method 2 (Self-Organization) on the server: split an object into components.
  * Claude lists the components; Gemini draws each one alone on a key colour; it is keyed out to a
- * transparent PNG. The result is cached in mechanisms/components/<object id>/, so each object is
+ * transparent PNG. The result is cached with the object, so each object is
  * decomposed once.
  */
 import { askClaude } from "../claude";
@@ -10,13 +10,10 @@ import { dataUrlToInline, generateImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { storage } from "../storage";
-import { getObject, objectForModel } from "./objects";
+import { getObject, objectForModel, placeOf } from "./objects";
 import type { Component } from "./types";
 
-const dirOf = (id: string) => {
-  if (!/^[\w.\- ]+$/.test(id)) throw new Error("Unknown object.");
-  return `mechanisms/components/${id}`;
-};
+const dirOf = (id: string) => placeOf("components", id);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "part";
 
 const SCHEMA = {

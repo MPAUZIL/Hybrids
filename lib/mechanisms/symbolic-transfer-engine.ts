@@ -10,7 +10,7 @@ import { askClaude } from "../claude";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { dataUrlToInline, generateImage, type InlineImage } from "../gemini";
-import { getObject, objectForModel } from "./objects";
+import { getObject, objectForModel, storyOf } from "./objects";
 import {
   CERAMIC_KEYS, FORM_KEYS, INSPIRATION_DIR, NEUTRAL_KEYS, PARAMS, featureKey, splitLabels,
   type Feature, type SymbolicAnalysis,
@@ -48,7 +48,8 @@ const SCHEMA = {
 
 export async function analyseFeatures(ids: Record<Side, string>): Promise<SymbolicAnalysis> {
   const { symbolicTransfer: cfg } = await loadSettings();
-  const [oa, ob, ia, ib] = await Promise.all([getObject(ids.A), getObject(ids.B), objectForModel(ids.A), objectForModel(ids.B)]);
+  const [oa, ob, ia, ib, sa, sb] = await Promise.all([getObject(ids.A), getObject(ids.B), objectForModel(ids.A), objectForModel(ids.B), storyOf(ids.A), storyOf(ids.B)]);
+  const told = (name: string, story: string) => (story ? [{ type: "text" as const, text: fill(cfg.storyText, { name, story }) }] : []);
   const res = await askClaude<SymbolicAnalysis>({
     model: cfg.model,
     effort: cfg.effort,
@@ -66,8 +67,10 @@ export async function analyseFeatures(ids: Record<Side, string>): Promise<Symbol
     content: [
       { type: "text", text: `Object A: ${oa.name}` },
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: ia.data } },
+      ...told(oa.name, sa),
       { type: "text", text: `Object B: ${ob.name}` },
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: ib.data } },
+      ...told(ob.name, sb),
       { type: "text", text: fill(cfg.userTemplate, { nameA: oa.name, nameB: ob.name }) },
     ],
   });

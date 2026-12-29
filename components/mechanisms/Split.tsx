@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import { CUTS_NAMES, DEFAULT_PARAMS, FIRST_FORM, FITS, FORMS, ID, IMAGES, MAX_SHIFT, OBJECT_PARAMS, OUTPUTS, PARAMS } from "@/lib/mechanisms/split";
 import type { MechObject, Params, Side, Version } from "@/lib/mechanisms/types";
 import ParamControl from "./ParamControl";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 import { composite, layOut, loadImage, trim, type StripState } from "./pages";
 
 type Texts = Settings["mechanisms"];
@@ -69,6 +71,7 @@ interface Drag {
  * and the two identities meet in one new figure.
  */
 export default function Split() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [tx, setTx] = useState<SplitTexts>(DEFAULT_SETTINGS.split);
   const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
@@ -89,8 +92,6 @@ export default function Split() {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [stagger, setStagger] = useState(false);
   const [captures, setCaptures] = useState<Version[]>([]);
-  const [naming, setNaming] = useState<string | null>(null);
-  const [saved, setSaved] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [kept, setKept] = useState<Version[]>([]);
   /** Counts requests, so an answer that comes after "Back" or a newer request is ignored. */
@@ -107,7 +108,7 @@ export default function Split() {
         if (j.split) setTx((x) => ({ ...x, ...j.split }));
       })
       .catch(() => {});
-    loadPair().then(setObj).catch((e) => setError(String(e)));
+    loadPair(session).then(setObj).catch((e) => setError(String(e)));
   }, []);
 
   const n = Number(params.pages);
@@ -377,27 +378,20 @@ export default function Split() {
     });
   };
 
-  const save = async () => {
-    if (naming === null || !obj) return;
-    // The object on show is saved as the final one; otherwise the strips as they are.
-    const k = result?.image ? keep() : null;
-    const v = k ? k.v : capture();
-    if (!v) return;
-    setError("");
-    try {
-      const r = await saveHybrid({
-        mechanism: ID,
-        ids: { A: obj.A.id, B: obj.B.id },
-        analysis: { cut: "horizontal strips", face0: "B", face1: "A" },
-        versions: [...captures, ...(k ? k.all : [...kept, v])].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i),
-        chosenId: v.id,
-        name: naming.trim() || v.title,
-      });
-      setSaved(r.saved);
-      setNaming(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const save = async (name: string, request: string) => {
+    if (!obj) return;
+    // Only an object is saved as the result; the combinations of strips go with it as versions.
+    const k = keep();
+    if (!k) return;
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids: { A: obj.A.id, B: obj.B.id },
+      analysis: { cut: "horizontal strips", face0: "B", face1: "A" },
+      versions: [...captures, ...k.all].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i),
+      chosenId: k.v.id,
+      name,
+      request,
+    });
   };
 
   const bg = (url: string, i: number): CSSProperties => ({
@@ -412,7 +406,7 @@ export default function Split() {
 
   return (
     <div className="cl">
-      <MethodMenu active={3} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={3} title={t.menuTitle} made={started} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -640,35 +634,7 @@ export default function Split() {
               <button className="ghost" onClick={() => capture()} disabled={!pages || drawing || !!result}>
                 {tx.captureButton}
               </button>
-              {naming === null ? (
-                <button
-                  className="ghost"
-                  onClick={() => setNaming(result?.image ? `Object ${kept.length + (result.keptId ? 0 : 1)}` : `Combination ${captures.length + 1}`)}
-                  disabled={!pages || drawing || busy}
-                >
-                  {t.saveButton}
-                </button>
-              ) : (
-                <form
-                  className="cl-name"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    save();
-                  }}
-                >
-                  <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                  <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                  <div className="row">
-                    <button className="primary" type="submit">
-                      {t.saveConfirmButton}
-                    </button>
-                    <button className="link" type="button" onClick={() => setNaming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-              {saved && naming === null && <small className="cl-saved">{t.savedText}</small>}
+              <Finish t={t} disabled={!result?.image} save={save} />
             </div>
           </section>
         )}

@@ -111,6 +111,19 @@ export interface Settings {
     b4Skipped: string;
     b4AnswerOrSkip: string;
     b4NoHybrid: string;
+    b3Title: string;
+    b3Text: string;
+    b3Preparing: string;
+    b3Bank: string;
+    b3BankEmpty: string;
+    b3BankText: string;
+    b3Choose: string;
+    b3Confirm: string;
+    b3Close: string;
+    b3Back: string;
+    b3LeaveQuestion: string;
+    b3Leave: string;
+    b3Stay: string;
     b4Reading: string;
     b4Writing: string;
     b4Updating: string;
@@ -158,6 +171,13 @@ export interface Settings {
     system: string;
   };
   /** Step 12a: Gemini turns the participant's photo into a studio picture on black. */
+  /** Step B3: Claude names and describes an approved object. userTemplate placeholders: {nameA} {nameB} {method} */
+  naming: {
+    model: string;
+    effort: Effort;
+    system: string;
+    userTemplate: string;
+  };
   rendering: {
     model: string;
     /** Placeholder: {object_name} */
@@ -191,8 +211,10 @@ export interface Settings {
     saveButton: string;
     savedText: string;
     menuTitle: string;
-    comingSoon: string;
     nameLabel: string;
+    /** Under the name field. */
+    nameHint: string;
+    savingText: string;
     saveConfirmButton: string;
   };
   clash: {
@@ -331,6 +353,8 @@ export interface Settings {
     system: string;
     /** Placeholders: {nameA} {nameB} */
     userTemplate: string;
+    /** Added after an object when its participant told a story about it (step A10). Placeholders: {name} {story} */
+    storyText: string;
     /**
      * Gemini: one version. Sent with image 1 = object A, image 2 = object B, then the inspiration
      * pictures (when on), then the current version. Placeholders: {neutral} {nameA}
@@ -627,6 +651,20 @@ How might the two objects you brought from the present influence each other, and
     b4Unskip: "Answer it after all",
     b4Skipped: "Skipped",
     b4AnswerOrSkip: "Please answer or skip each question.",
+    b3Title: "Create your hybrid object",
+    b3Text:
+      "Here are seven ways to bring your two objects together. Choose a method and work with it side by side. When you have an object you both like, add it to your collection and come back here. You can try as many methods as you wish, and use a method more than once.",
+    b3Preparing: "Getting your two objects ready…",
+    b3Bank: "Your objects",
+    b3BankEmpty: "The objects you create will appear here.",
+    b3BankText: "Try another method, or choose the one object you want to take into your shared future.",
+    b3Choose: "Choose as our final object",
+    b3Confirm: "Is this the object you both want to continue with?",
+    b3Close: "Close",
+    b3Back: "All methods",
+    b3LeaveQuestion: "Leave this method? Your work here won’t be kept.",
+    b3Leave: "Leave",
+    b3Stay: "Stay",
     b4NoHybrid: "Your hybrid object isn’t here yet. Please ask the facilitator.",
     b4Reading: "Reading your answers…",
     b4Writing: "Writing your storyboard…",
@@ -717,13 +755,23 @@ Make them fit the participant's cultural background and the object's real use in
 Write in English, unless the cultural identity was written in another language; then write in that language.
 Return the three openings.`,
   },
+  naming: {
+    model: "claude-opus-5-5",
+    effort: "low",
+    system: `Two workshop participants made one hybrid object from two objects that carry part of their cultural identities. You see its picture and the names of the two objects.
+Return:
+- name: a name for the hybrid object, two to four words, plain and warm. Not a mere joining of the two names.
+- description: one sentence that says what the object is, what of each source object can be seen in it, and what it could be used for, if that can be seen.
+Describe only what the picture shows. Do not add meanings, beliefs or traditions, and be respectful of both cultures. Write in English.`,
+    userTemplate: 'The two objects: "{nameA}" and "{nameB}". The design method: {method}.',
+  },
   rendering: {
     model: "", // empty = the Image tab's model, else GEMINI_IMAGE_MODEL from .env.local, else gemini-2.5-flash-image
     prompt: `Task: Studio product/object reconstruction from the uploaded reference image.
 Subject: Isolate the single primary object shown in the reference image and reconstruct it as a crisp, high-resolution, museum-grade studio photograph.
-Background: Solid pure matte black (#000000), completely seamless, no floor grid, no horizon line, no props, no text, no watermarks.
+Background: A perfectly flat, uniform {background_colour} background filling the whole picture behind the object, completely seamless, no gradient, no floor, no horizon line, no props, no text, no watermarks.
 Framing & Angle: Center the object with generous, consistent padding on all sides. Normalize the viewpoint to a clean three-quarter hero angle (or level orthographic-like elevation if the object is flat), preserving true proportions and silhouette.
-Lighting: Controlled softbox studio lighting with subtle rim highlights to separate dark edges from the pure black background; minimal, soft contact shadow directly beneath the object.
+Lighting: Controlled, even softbox studio lighting that shows the material and keeps the edges of the object sharp. No shadow on the background, and no reflection of the background colour on the object.
 Fidelity vs. Enhancement: Preserve the exact identity, material class, color palette, markings, and functional parts of the object in the reference. Restore clarity by removing compression artifacts, motion blur, and background spill. Do NOT invent brand logos, readable serial text, or structural parts that contradict the reference.
 The participant calls the object: {object_name}`,
     aspectRatio: "1:1",
@@ -758,11 +806,12 @@ Product photo, even soft light, sharp edges.`,
     chooseText: "Four ways to join your objects. Choose the one you prefer.",
     chooseButton: "Choose this one",
     generateButton: "Generate with these settings",
-    saveButton: "Save this hybrid",
+    saveButton: "This is our object",
     savedText: "Saved. Choose another method from the menu, or keep playing.",
     menuTitle: "Methods",
-    comingSoon: "Coming soon",
-    nameLabel: "Name your hybrid",
+    nameLabel: "Name your object",
+    nameHint: "Leave it empty and it will get a name.",
+    savingText: "Saving your object…",
     saveConfirmButton: "Save",
   },
   clash: {
@@ -972,6 +1021,9 @@ For each identity object return:
 
 Be respectful and precise about each culture; do not invent meanings an object does not have. The hybrid should open interpretation rather than illustrate: the meaning emerges from the new combination, not from copied symbols, patterns or materials.`,
     userTemplate: 'A is "{nameA}". B is "{nameB}". Find the features of both.',
+    storyText: `What the participant who brought the {name} told about it:
+{story}
+Let the meanings rest on this story too, not only on the picture. It is one person's account: do not present it as a fact about a whole culture, and leave names of people and private details out of everything you return.`,
     imagePrompt: `Create one photograph of a neutral ceramic object: {neutral}, into which symbolic and aesthetic features of two identity objects from different cultures are poured.
 
 The first image is the {nameA}. From it, the object takes:
@@ -1284,8 +1336,23 @@ Look closely at what is really in each picture. better: "first" or "second", the
   },
 };
 
+/** Saved texts that were defaults before the app worked this way: the new defaults replace them. */
+const OUTDATED: [group: string, key: string, old: string][] = [
+  ["rendering", "prompt", "Background: Solid pure matte black (#000000)"], // the studio picture is transparent now
+  ["mechanisms", "saveButton", "Save this hybrid"],
+  ["mechanisms", "nameLabel", "Name your hybrid"],
+];
+function dropOutdated(saved: unknown) {
+  const s = saved as Record<string, Record<string, unknown> | undefined> | null;
+  for (const [group, key, old] of OUTDATED) {
+    const v = s?.[group]?.[key];
+    if (typeof v === "string" && v.includes(old)) delete s![group]![key];
+  }
+}
+
 /** Deep-merges saved values over defaults so new fields always have a value. */
 export function mergeSettings(saved: unknown): Settings {
+  dropOutdated(saved);
   const merge = (def: unknown, val: unknown): unknown => {
     if (Array.isArray(def)) return Array.isArray(val) && val.length === def.length ? val : def;
     if (def && typeof def === "object") {

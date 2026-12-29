@@ -26,9 +26,8 @@ export async function GET(req: Request) {
       serial: p.serial,
       projectId: p.projectId,
       createdAt: p.createdAt,
-      hybrid: p.phaseB?.hybrid?.sourceId ?? "",
+      products: p.phaseB?.products?.length ?? 0,
       hybridName: p.phaseB?.hybrid?.name ?? "",
-      hybridLocked: !!p.phaseB?.storyboard?.versions.length,
       participants: p.participants.map((x) => ({
         id: x.participantId,
         name: x.firstAndLastName,

@@ -5,7 +5,7 @@
  * Soft objects (a scarf, a bag, a hat) laid open, for the image model. Photos show them as they are
  * worn, and Gemini keeps that shape whatever the text says: a curtain came out as a scarf on an
  * invisible head. The card says whether the object is soft, and then Gemini draws it spread out
- * flat. The result is kept in mechanisms/open/<object>.json and .jpg; delete both to make it again.
+ * flat. The result is kept with the object (open.json and .jpg, see placeOf); delete both to make it again.
  * Server only.
  */
 import sharp from "sharp";
@@ -14,9 +14,7 @@ import { dataUrlToInline, generateImage, type InlineImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { storage } from "../storage";
-import { getObject, objectForModel } from "./objects";
-
-const DIR = "mechanisms/open";
+import { getObject, objectForModel, placeOf } from "./objects";
 
 interface Card {
   does: string;
@@ -44,7 +42,7 @@ function once<T>(make: (id: string) => Promise<T>) {
 
 const getCard = once(async (id: string): Promise<Card> => {
   const object = await getObject(id);
-  const json = `${DIR}/${object.id}.json`;
+  const json = `${placeOf("open", id)}.json`;
   const kept = await storage.readJson<Card>(json);
   if (kept?.does && kept.works) return kept;
 
@@ -63,7 +61,7 @@ const getCard = once(async (id: string): Promise<Card> => {
 const getOpenView = once(async (id: string): Promise<InlineImage | null> => {
   const [object, card] = await Promise.all([getObject(id), getCard(id)]);
   if (!card.soft) return null;
-  const jpg = `${DIR}/${object.id}.jpg`;
+  const jpg = `${placeOf("open", id)}.jpg`;
   const inline = (data: Buffer): InlineImage => ({ mime: "image/jpeg", data: data.toString("base64") });
   const kept = await storage.readFile(jpg);
   if (kept) return inline(kept);

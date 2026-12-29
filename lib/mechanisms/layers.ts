@@ -12,13 +12,10 @@ import { dataUrlToInline, generateImage, type InlineImage } from "../gemini";
 import { fill } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { storage } from "../storage";
-import { getObject, objectForModel } from "./objects";
+import { getObject, objectForModel, placeOf } from "./objects";
 import type { FlatPart } from "./types";
 
-const dirOf = (id: string) => {
-  if (!/^[\w.\- ]+$/.test(id) || /^\.+$/.test(id)) throw new Error("Unknown object.");
-  return `mechanisms/layers/${id}`;
-};
+const dirOf = (id: string) => placeOf("layers", id);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "part";
 
 const SCHEMA = {
