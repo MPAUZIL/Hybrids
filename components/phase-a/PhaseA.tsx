@@ -20,7 +20,6 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
   const [view, setView] = useState<SessionView | null>(null);
   const [error, setError] = useState("");
   const [fatal, setFatal] = useState("");
-  const [declined, setDeclined] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -77,31 +76,10 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
         </small>
       </header>
 
-      {me.stage === "consent" && (
-        <main className="pa-consent">
-          {declined && <div className="notice">{t.declinedNotice}</div>}
-          <p>{t.consentText}</p>
-          <div className="row">
-            <button className="primary" onClick={() => act({ action: "consent" }).then(() => setDeclined(false))}>
-              {t.acceptButton}
-            </button>
-            <button
-              className="ghost"
-              onClick={async () => {
-                if (await act({ action: "decline" })) setDeclined(true);
-              }}
-            >
-              {t.declineButton}
-            </button>
-          </div>
-        </main>
-      )}
+      {me.stage === "consent" && <WelcomeStage t={t} act={act} />}
 
       {(me.stage === "name" || me.stage === "identity") && (
-        <main className="pa-chatpage">
-          <ChatLog messages={chat} />
-          <ChatInput key={me.stage} onSend={(text) => act({ action: "answer", text })} />
-        </main>
+        <DetailsStage t={t} view={view} project={project} p={p} act={act} />
       )}
 
       {me.stage === "object" && (
@@ -126,6 +104,185 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
 
       {error && <div className="error pa-error">{error}</div>}
     </div>
+  );
+}
+
+const LANGUAGES = ["en", "he", "ar"] as const;
+
+/** Step A1: greeting and language, invitation, consent. Nothing is saved before the consent, so a reload starts at the greeting. */
+function WelcomeStage({ t, act }: { t: T; act: (body: Record<string, unknown>) => Promise<boolean> }) {
+  const [screen, setScreen] = useState<1 | 2 | 3>(1);
+  const shownAt = useRef(0);
+  const go = (s: 1 | 2 | 3) => {
+    shownAt.current = Date.now();
+    setScreen(s);
+    window.scrollTo(0, 0);
+  };
+  /** A double tap on the button of screen 2 must not answer the consent on screen 3. */
+  const answer = (action: "consent" | "decline") => async () => {
+    if (Date.now() - shownAt.current < 600) return;
+    if ((await act({ action })) && action === "decline") go(1);
+  };
+
+  if (screen === 1) {
+    return (
+      <main className="pa-consent pa-welcome">
+        <div>
+          {LANGUAGES.map((l) => (
+            <h2 key={l} lang={l} dir="auto">{t.welcome[l].greeting}</h2>
+          ))}
+        </div>
+        <div>
+          {LANGUAGES.map((l) => (
+            <p key={l} lang={l} dir="auto">{t.welcome[l].question}</p>
+          ))}
+        </div>
+        <div className="row">
+          {LANGUAGES.map((l) => (
+            <button key={l} lang={l} dir="auto" className={l === "en" ? "primary" : "ghost"} disabled={l !== "en"} onClick={() => go(2)}>
+              {t.welcome[l].button}
+              {l !== "en" && <small>{t.welcome[l].soon}</small>}
+            </button>
+          ))}
+        </div>
+      </main>
+    );
+  }
+  if (screen === 2) {
+    return (
+      <main className="pa-consent">
+        <p>{t.inviteText}</p>
+        <p>{t.inviteQuestion}</p>
+        <div className="row">
+          <button className="primary" onClick={() => go(3)}>{t.inviteButton}</button>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <main className="pa-consent">
+      <p>{t.consentText}</p>
+      <div className="row">
+        <button className="primary" onClick={answer("consent")}>{t.acceptButton}</button>
+        <button className="ghost" onClick={answer("decline")}>{t.declineButton}</button>
+      </div>
+    </main>
+  );
+}
+
+/** Steps A2–A3: name and cultural background in one form. What was typed stays on the phone until it is sent. */
+function DetailsStage({
+  t,
+  view,
+  project,
+  p,
+  act,
+}: {
+  t: T;
+  view: SessionView;
+  project: number;
+  p: 1 | 2;
+  act: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const keep = `pa-details-${project}-${p}`; // survives a reload of the page
+  const me = view.participant;
+  const [v, setV] = useState(() => {
+    // firstAndLastName: someone who had already answered the earlier name question.
+    const start = { firstName: me.firstAndLastName ?? "", lastName: "", culturalIdentity: "" };
+    try {
+      return { ...start, ...(JSON.parse(localStorage.getItem(keep) || "null") as Partial<typeof start> | null) };
+    } catch {
+      return start;
+    }
+  });
+  const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false); // a double tap sends once
+  const form = useRef<HTMLFormElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+
+  // The box grows with its text; the text also wraps differently once the font has loaded or the phone is turned.
+  useEffect(() => {
+    const fit = () => {
+      const el = area.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + 2}px`; // + the border
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [v.culturalIdentity]);
+
+  const change = (key: keyof typeof v) => (e: { target: { value: string } }) => {
+    const next = { ...v, [key]: e.target.value };
+    setV(next);
+    try {
+      localStorage.setItem(keep, JSON.stringify(next));
+    } catch {}
+  };
+  const missing = (key: keyof typeof v) => tried && key !== "lastName" && !v[key].trim();
+  const send = async () => {
+    if (busy.current) return;
+    const empty = (["firstName", "culturalIdentity"] as const).find((k) => !v[k].trim());
+    if (empty) {
+      setTried(true);
+      form.current?.querySelector<HTMLElement>(`[name=${empty}]`)?.focus();
+      return;
+    }
+    busy.current = true;
+    setSending(true);
+    if (await act({ action: "details", ...v })) {
+      try {
+        localStorage.removeItem(keep);
+      } catch {}
+    }
+    busy.current = false;
+    setSending(false);
+  };
+  const attrs = (key: keyof typeof v, about?: string) => ({
+    id: `pa-${key}`,
+    name: key,
+    dir: "auto" as const,
+    value: v[key],
+    onChange: change(key),
+    disabled: sending,
+    "aria-invalid": missing(key) || undefined,
+    "aria-describedby": [about, missing(key) && `pa-${key}-missing`].filter(Boolean).join(" ") || undefined,
+  });
+  const note = (key: keyof typeof v) => missing(key) && <small id={`pa-${key}-missing`} className="pa-missing">{t.detailsMissing}</small>;
+
+  return (
+    <main>
+      <form
+        ref={form}
+        className="pa-details"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <h2>{t.detailsTitle}</h2>
+        <div>
+          <label htmlFor="pa-firstName">{t.firstNameLabel}</label>
+          <input {...attrs("firstName")} required maxLength={100} autoComplete="given-name" />
+          {note("firstName")}
+        </div>
+        <div>
+          <label htmlFor="pa-lastName">{t.lastNameLabel}</label>
+          <input {...attrs("lastName")} maxLength={100} autoComplete="family-name" />
+        </div>
+        <div>
+          <label htmlFor="pa-culturalIdentity">{t.identityLabel}</label>
+          <small id="pa-identity-hint">{t.identityHint}</small>
+          <textarea ref={area} {...attrs("culturalIdentity", "pa-identity-hint")} required rows={3} maxLength={2000} />
+          {note("culturalIdentity")}
+        </div>
+        <button className="primary" type="submit" disabled={sending}>{t.detailsButton}</button>
+      </form>
+    </main>
   );
 }
 

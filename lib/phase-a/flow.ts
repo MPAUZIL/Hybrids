@@ -16,6 +16,7 @@ import {
   type Project,
   type SessionView,
   type Stage,
+  shownName,
   storyLines,
 } from "./types";
 
@@ -29,7 +30,7 @@ export function view(project: Project, pid: 1 | 2, partnerFallback: string): Ses
   return {
     project: project.serial,
     participant: project.participants[pid - 1],
-    partnerName: partner.firstAndLastName.trim() || partnerFallback,
+    partnerName: shownName(partner) || partnerFallback,
     partnerStage: partner.stage,
   };
 }
@@ -43,6 +44,7 @@ const required = (text: unknown) => {
 export type Action =
   | { action: "consent" }
   | { action: "decline" }
+  | { action: "details"; firstName: string; lastName?: string; culturalIdentity: string }
   | { action: "answer"; text: string }
   | { action: "confirmObject"; name: string }
   | { action: "story"; lines: string[] }
@@ -68,22 +70,27 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         expect("consent");
         p.consentGiven = true;
         p.stage = "name";
-        say(p, "bot", t.nameQuestion);
         return;
+
+      case "details": {
+        // Steps 2–3: one form. The last name may stay empty.
+        expect("name", "identity");
+        const line = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 100) : "");
+        const firstName = line(a.firstName);
+        const identity = typeof a.culturalIdentity === "string" ? a.culturalIdentity.trim().slice(0, 2000) : "";
+        if (!firstName || !identity) throw new FlowError(t.detailsMissing);
+        p.firstName = firstName;
+        p.lastName = line(a.lastName);
+        delete p.firstAndLastName;
+        p.culturalIdentity = identity;
+        p.stage = "object";
+        say(p, "bot", t.objectIntro);
+        return;
+      }
 
       case "answer": {
         const text = required(a.text);
-        if (p.stage === "name") {
-          say(p, "user", text);
-          p.firstAndLastName = text.slice(0, 200);
-          p.stage = "identity";
-          say(p, "bot", t.identityQuestion);
-        } else if (p.stage === "identity") {
-          say(p, "user", text);
-          p.culturalIdentity = text;
-          p.stage = "object";
-          say(p, "bot", t.objectIntro);
-        } else if (p.stage === "analysis") {
+        if (p.stage === "analysis") {
           // Step 11: the only question left after the story.
           say(p, "user", text);
           p.object.analysis.personalMeaning = text;

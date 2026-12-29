@@ -2,7 +2,7 @@ import os from "os";
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/phase-a/http";
 import { createProject, listProjectNumbers, readProject } from "@/lib/phase-a/store";
-import { STAGE_STEP } from "@/lib/phase-a/types";
+import { fullName, STAGE_STEP } from "@/lib/phase-a/types";
 import { setActiveProject } from "@/lib/phase-b/screen";
 import { isAdmin } from "@/lib/settings-store";
 
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
       hybridName: p.phaseB?.hybrid?.name ?? "",
       participants: p.participants.map((x) => ({
         id: x.participantId,
-        name: x.firstAndLastName,
+        name: fullName(x),
         stage: x.stage,
         step: STAGE_STEP[x.stage],
         objectName: x.object.name,

@@ -29,8 +29,10 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
   const ps = pwb.addWorksheet("Participants");
   ps.columns = [
     { header: "Participant ID", key: "id", width: 14 },
-    { header: "First and last name", key: "name", width: 26 },
-    { header: "Cultural identity", key: "identity", width: 40 },
+    { header: "First name", key: "first", width: 18 },
+    { header: "Last name", key: "last", width: 20 },
+    { header: "Full name (earlier projects)", key: "name", width: 28 },
+    { header: "Cultural background", key: "identity", width: 40 },
     { header: "Consent given", key: "consent", width: 14 },
     { header: "Object name", key: "object", width: 24 },
     { header: "Image source", key: "source", width: 14 },
@@ -49,7 +51,9 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     const c = p.object.imageCredit;
     ps.addRow({
       id: `participant_${p.participantId}`,
-      name: p.firstAndLastName,
+      first: p.firstName ?? "",
+      last: p.lastName ?? "",
+      name: p.firstAndLastName ?? "",
       identity: p.culturalIdentity,
       consent: p.consentGiven ? "yes" : "no",
       object: p.object.name,

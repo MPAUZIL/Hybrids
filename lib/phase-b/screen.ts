@@ -1,7 +1,7 @@
 /** Phase B shared screen: which project it shows, the little it may show about each participant, and the Phase B steps. */
 import { labelsReady } from "../phase-a/annotate";
 import { listProjectNumbers, readProject, updateProject } from "../phase-a/store";
-import { PHASE_B_STEPS, STAGE_STEP, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
+import { PHASE_B_STEPS, STAGE_STEP, shownName, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
 import type { Settings } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { storage } from "../storage";
@@ -49,7 +49,7 @@ export interface ScreenState {
   t: Settings["phaseB"];
 }
 
-/** Only what may be shown on the big screen: name, object, story and the labelled picture — never identity or the A11 answer. */
+/** Only what may be shown on the big screen: first name, object, story and the labelled picture — never identity or the A11 answer. */
 function forScreen(p: Participant): ScreenParticipant {
   const o = p.object;
   const step = p.stage === "done" ? 14 : parseInt(STAGE_STEP[p.stage].slice(1), 10) || 1;
@@ -57,7 +57,7 @@ function forScreen(p: Participant): ScreenParticipant {
   const r = o.rendering;
   return {
     id: p.participantId as 1 | 2,
-    name: step >= 3 ? p.firstAndLastName.trim() : "",
+    name: step >= 4 ? shownName(p) : "",
     step,
     done: p.phaseACompleted,
     object: picked ? { name: o.name, imageUrl: o.imageUrlOrData } : null,

@@ -8,8 +8,8 @@ export const STAGE_ORDER: Stage[] = ["consent", "name", "identity", "object", "s
 /** Spec step number shown in the admin progress view for each stage. */
 export const STAGE_STEP: Record<Stage, string> = {
   consent: "A1",
-  name: "A2",
-  identity: "A3",
+  name: "A2–A3", // one form for both steps
+  identity: "A2–A3", // only projects saved when the two were separate questions; they see the form too
   object: "A4–A9",
   story: "A10",
   analysis: "A11",
@@ -70,7 +70,11 @@ export interface Participant {
   participantId: 1 | 2;
   stage: Stage;
   consentGiven: boolean;
-  firstAndLastName: string;
+  firstName?: string;
+  /** Optional: not every culture has one. */
+  lastName?: string;
+  /** Projects saved when the name was one question; it can't be split reliably. */
+  firstAndLastName?: string;
   culturalIdentity: string;
   object: {
     name: string;
@@ -119,7 +123,8 @@ export function emptyParticipant(id: 1 | 2): Participant {
     participantId: id,
     stage: "consent",
     consentGiven: false,
-    firstAndLastName: "",
+    firstName: "",
+    lastName: "",
     culturalIdentity: "",
     object: {
       name: "",
@@ -161,6 +166,11 @@ export function storyLines(lines: unknown, openings: string[]): string[] {
     .map((l) => (typeof l === "string" ? norm(l).slice(0, 2000) : ""))
     .filter((l, i) => /[\p{L}\p{N}]/u.test(l) && l.toLowerCase() !== norm(openings[i] || "").toLowerCase());
 }
+
+/** The name others may see (the partner's phone and the shared screen): the first name only. Older projects have just the name as it was written. */
+export const shownName = (p: Participant) => p.firstName || p.firstAndLastName?.trim() || "";
+/** For the admin page and the export only. */
+export const fullName = (p: Participant) => (p.firstName ? [p.firstName, p.lastName].filter(Boolean).join(" ") : p.firstAndLastName?.trim() || "");
 
 /** What the participant page receives. */
 export interface SessionView {

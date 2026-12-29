@@ -47,12 +47,25 @@ export interface Settings {
     noAnswerText: string;
   };
   phaseA: {
+    /** Step A1, screen 1. Only English is active for now: `soon` is shown under the languages that can't be chosen yet. */
+    welcome: Record<"en" | "he" | "ar", { greeting: string; question: string; button: string; soon: string }>;
+    /** Step A1, screen 2. */
+    inviteText: string;
+    inviteQuestion: string;
+    inviteButton: string;
+    /** Step A1, screen 3. */
     consentText: string;
     acceptButton: string;
     declineButton: string;
-    declinedNotice: string;
-    nameQuestion: string;
-    identityQuestion: string;
+    /** Steps A2–A3: one form. */
+    detailsTitle: string;
+    firstNameLabel: string;
+    lastNameLabel: string;
+    identityLabel: string;
+    identityHint: string;
+    detailsButton: string;
+    /** Under a required field that was left empty. */
+    detailsMissing: string;
     objectIntro: string;
     uploadText: string;
     uploadRightsText: string;
@@ -585,13 +598,26 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     noAnswerText: "(no answer)",
   },
   phaseA: {
+    welcome: {
+      en: { greeting: "Hello, and welcome!", question: "Which language would you like to speak?", button: "English", soon: "" },
+      he: { greeting: "שלום, וברוכים הבאים!", question: "באיזו שפה נוח לך לשוחח?", button: "עברית", soon: "בקרוב" },
+      ar: { greeting: "مرحبًا، وأهلًا وسهلًا!", question: "ما اللغة المفضّلة لديك للمحادثة؟", button: "العربية", soon: "قريبًا" },
+    },
+    inviteText:
+      "We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life.",
+    inviteQuestion: "Are you ready to continue?",
+    inviteButton: "Yes",
     consentText:
-      "Hello, and welcome. We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life. We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to suggest words to start your story, create a studio picture of your object and describe its features; your name is never sent to them. Shall we begin?",
+      "We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to suggest words to start your story, create a studio picture of your object and describe its features, and, later, to create hybrid objects and a storyboard with your partner; your name is never sent to them. Shall we begin?",
     acceptButton: "Yes, let's begin",
     declineButton: "No, thank you",
-    declinedNotice: "No problem. Nothing was saved. You can start again whenever you like.",
-    nameQuestion: "What is your first and last names?",
-    identityQuestion: "Please define your cultural identity (for example: nationality, place of birth, religion, other)?",
+    detailsTitle: "Tell us a little about yourself",
+    firstNameLabel: "First name",
+    lastNameLabel: "Last name (optional)",
+    identityLabel: "Cultural background",
+    identityHint: "For example: nationality, place of birth, religion, other",
+    detailsButton: "Continue",
+    detailsMissing: "Please fill in this field.",
     objectIntro:
       "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Please upload a photo of the object. If you don't have a photo, you may browse our object gallery, or search for one on the web.",
     uploadText: "Upload your own picture file by dragging it, or copy and paste it, into the box.",
@@ -1339,6 +1365,7 @@ Look closely at what is really in each picture. better: "first" or "second", the
 /** Saved texts that were defaults before the app worked this way: the new defaults replace them. */
 const OUTDATED: [group: string, key: string, old: string][] = [
   ["rendering", "prompt", "Background: Solid pure matte black (#000000)"], // the studio picture is transparent now
+  ["phaseA", "consentText", "Hello, and welcome. We invite you"], // step A1 is three screens now
   ["mechanisms", "saveButton", "Save this hybrid"],
   ["mechanisms", "nameLabel", "Name your hybrid"],
 ];
