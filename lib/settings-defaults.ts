@@ -119,8 +119,10 @@ export interface Settings {
     b1Confirm: string;
     yesButton: string;
     notYetButton: string;
-    /** Step B2: the four sentences written in the sand, one per line. */
+    /** Step B2: the four sentences shown over the sea film, one per line. */
     b2Sentences: string;
+    /** Step B2: how much darker the film is, in %; below 0 = brighter. */
+    b2Darkness: number;
     b4Title: string;
     b4Text: string;
     b4Why: string;
@@ -683,6 +685,7 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
 As cultures meet and change, so do the objects we keep and the ways we use them.
 Now, imagine your two communities living together in the same shared space in the future.
 How might the two objects you brought from the present influence each other, and transform into the objects of that shared life?`,
+    b2Darkness: 0,
     b4Title: "The life of your object",
     b4Text: "Imagine your object in the shared future of your communities. Answer the four questions together.",
     b4Why: "Why is it being used?",

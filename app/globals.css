@@ -105,6 +105,7 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .field textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.55}
 .field .check{display:flex;gap:8px;align-items:center;font-weight:400}
 .field .check input{width:18px;height:18px;accent-color:var(--mix)}
+.field .check input[type=range]{width:min(360px,70%)}
 .link{background:none;border:0;color:var(--mix);font-size:13px;padding:0;text-decoration:underline}
 .okmsg{background:#0d2416;color:#a8e0b5;border-radius:12px;padding:12px 16px;margin-bottom:12px}
 .admin-login{max-width:380px;margin:80px auto;display:flex;flex-direction:column;gap:12px}
@@ -687,15 +688,16 @@ a.cl-thumb{display:block}
 .pb-ask{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--mix);border-radius:14px;padding:12px 18px;font-size:19px}
 
 .cl-reset:disabled{opacity:.35;cursor:default;text-decoration:none}
-/* B2: the beach film, over the whole screen */
-.beach{position:fixed;inset:0;background:#000;z-index:5}
-.beach-stage{position:absolute;inset:0;margin:auto;width:min(100vw,177.78vh);height:min(100vh,56.25vw)}
-.beach-stage canvas{display:block;width:100%;height:100%;animation:beach-in 1.5s ease-out}
-.beach-stage [role=img]{width:100%;height:100%}
-.beach-move{position:absolute;top:24px;right:24px;display:flex;align-items:center;gap:14px;opacity:0;visibility:hidden;transition:opacity 1.2s}
-.beach-move.on{opacity:1;visibility:visible}
-.beach-move .primary{font-size:18px;padding:12px 24px}
-@keyframes beach-in{from{opacity:0}}
+/* B2: the sea film over the whole screen, with the sentences and the button over it. --w: the width of the picture */
+.sea{position:fixed;inset:0;background:#000;z-index:5}
+.sea-stage{--w:min(100vw,177.78vh);position:absolute;inset:0;margin:auto;width:var(--w);height:calc(var(--w)*.5625);overflow:hidden}
+.sea-stage video{display:block;width:100%;height:100%;object-fit:cover;transition:filter .6s;animation:sea-in 1.5s ease-out}
+.sea-text{position:absolute;left:13%;right:13%;bottom:15%;margin:0;text-align:center;text-wrap:balance;font:400 calc(var(--w)*.026)/1.4 Georgia,serif;color:#fff;text-shadow:0 0 calc(var(--w)*.006) rgba(10,16,22,.75),0 0 calc(var(--w)*.012) rgba(10,16,22,.75)}
+.sea-move{position:absolute;left:0;right:0;top:87.5%;display:flex;justify-content:center;align-items:center;gap:14px}
+.sea-text,.sea-move{opacity:0;visibility:hidden;transition:opacity 1.6s ease-in-out,visibility 1.6s}
+.sea-text.on,.sea-move.on{opacity:1;visibility:visible}
+.sea-move .primary{font-size:max(14px,calc(var(--w)*.0125));padding:.65em 1.4em}
+@keyframes sea-in{from{opacity:0}}
 /* B2 when the film can't play: a reading screen */
 .pb-reading{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;max-width:900px;margin:0 auto}
 .pb-reading p{font-size:24px;line-height:1.55;margin:0;color:var(--ink)}

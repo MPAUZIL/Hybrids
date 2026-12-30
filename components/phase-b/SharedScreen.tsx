@@ -5,9 +5,9 @@ import { buildAnnotationSvg } from "@/lib/phase-a/annotate";
 import type { ScreenParticipant, ScreenState } from "@/lib/phase-b/screen";
 import { projectTopic, SCREEN_TOPIC, SETTINGS_TOPIC } from "@/lib/storage/topics";
 import { useLive } from "../useLive";
-import BeachFilm from "./BeachFilm";
 import Header from "./Header";
 import Mechanisms from "./Mechanisms";
+import SeaFilm from "./SeaFilm";
 import Storyboard from "./Storyboard";
 
 const TOTAL_STEPS = 14;
@@ -114,7 +114,7 @@ export default function SharedScreen() {
           </div>
         </section>
       ) : state.mode === "B2" ? (
-        <BeachFilm key={state.project} t={t} busy={busy} error={error} onDone={moveOn} />
+        <SeaFilm key={state.project} t={t} busy={busy} error={error} onDone={moveOn} />
       ) : state.mode === "B4" && state.b4 ? (
         <Storyboard key={state.project} project={state.project!} b4={state.b4} t={t} onState={show} reload={load} />
       ) : (

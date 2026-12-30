@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "@/lib/settings-defaults";
 import ProjectsPanel from "@/components/admin/ProjectsPanel";
 
-type Kind = "text" | "textarea" | "code" | "number" | "effort" | "claudeModel" | "geminiModel" | "checkbox" | "aspect";
+type Kind = "text" | "textarea" | "code" | "number" | "effort" | "claudeModel" | "geminiModel" | "checkbox" | "aspect" | "range";
 
 interface FieldDef {
   path: string;
@@ -12,7 +12,7 @@ interface FieldDef {
   help?: string;
   kind: Kind;
   rows?: number;
-  /** For numbers; 1–12 when not given. */
+  /** For numbers and sliders; 1–12 when not given. */
   min?: number;
   max?: number;
 }
@@ -122,7 +122,8 @@ const SECTIONS: SectionDef[] = [
       { path: "phaseB.b1Confirm", label: "Step B1: question after the move-on button", kind: "text" },
       { path: "phaseB.yesButton", label: "Steps B1 and B4: yes", kind: "text" },
       { path: "phaseB.notYetButton", label: "Steps B1 and B4: not yet", kind: "text" },
-      { path: "phaseB.b2Sentences", label: "Step B2: the four sentences written in the sand", kind: "textarea", rows: 7, help: "Four sentences, each on its own line; the fourth is the question. Longer sentences are written in smaller letters. After Save, the shared screen changes within a few seconds." },
+      { path: "phaseB.b2Sentences", label: "Step B2: the four sentences over the sea film", kind: "textarea", rows: 7, help: "Four sentences, each on its own line; the fourth is the question. After Save, the shared screen changes within a few seconds." },
+      { path: "phaseB.b2Darkness", label: "Step B2: how dark the film is (%)", kind: "range", min: -20, max: 80, help: "0 = the film as it is. To the right it gets darker, to the left a little brighter. The sentences and the button stay bright. After Save, the shared screen changes within a few seconds." },
       { path: "phaseB.b3Title", label: "Step B3: title", kind: "text" },
       { path: "phaseB.b3Text", label: "Step B3: instructions", kind: "textarea", rows: 4 },
       { path: "phaseB.b3Preparing", label: "Step B3: while the objects are prepared", kind: "text" },
@@ -863,6 +864,12 @@ function FieldInput({
     case "number":
       return (
         <input id={f.path} type="number" min={f.min ?? 1} max={f.max ?? 12} value={Number(value)} onChange={(e) => set(Number(e.target.value))} />
+      );
+    case "range":
+      return (
+        <label className="check">
+          <input id={f.path} type="range" min={f.min ?? 1} max={f.max ?? 12} value={Number(value)} onChange={(e) => set(Number(e.target.value))} /> {Number(value)}
+        </label>
       );
     case "checkbox":
       return (
