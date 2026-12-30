@@ -9,6 +9,7 @@ import type { SessionView } from "@/lib/phase-a/types";
 import { projectTopic } from "@/lib/storage/topics";
 import { useLive } from "../useLive";
 import { call } from "./api";
+import GardenWall, { playGarden } from "./GardenWall";
 import ObjectPicker from "./ObjectPicker";
 
 type T = Settings["phaseA"];
@@ -105,8 +106,12 @@ const LANGUAGES = ["english", "hebrew", "arabic"] as const;
 function WelcomeStage({ t, act }: { t: T; act: (body: Record<string, unknown>) => Promise<boolean> }) {
   const [screen, setScreen] = useState<1 | 2 | 3>(1);
   const shownAt = useRef(0);
+  const endSound = useRef<(() => void) | null>(null);
+  useEffect(() => () => endSound.current?.(), []);
   const go = (s: 1 | 2 | 3) => {
     shownAt.current = Date.now();
+    endSound.current?.();
+    endSound.current = s === 2 ? playGarden() : null;
     setScreen(s);
     window.scrollTo(0, 0);
   };
@@ -116,31 +121,31 @@ function WelcomeStage({ t, act }: { t: T; act: (body: Record<string, unknown>) =
     if ((await act({ action })) && action === "decline") go(1);
   };
 
-  if (screen === 1) {
+  if (screen !== 3) {
     return (
-      <main className="pa-consent pa-welcome">
-        <h2>{t.welcome.greeting}</h2>
-        <p>{t.welcome.question}</p>
-        <div className="row">
-          {LANGUAGES.map((l) => (
-            <button key={l} className={l === "english" ? "primary" : "ghost"} disabled={l !== "english"} onClick={() => go(2)}>
-              {t.welcome[l]}
-              {l !== "english" && <small>{t.welcome.soon}</small>}
-            </button>
-          ))}
-        </div>
-      </main>
-    );
-  }
-  if (screen === 2) {
-    return (
-      <main className="pa-consent">
-        <p>{t.inviteText}</p>
-        <p>{t.inviteQuestion}</p>
-        <div className="row">
-          <button className="primary" onClick={() => go(3)}>{t.inviteButton}</button>
-        </div>
-      </main>
+      <>
+        <GardenWall show={screen === 2} />
+        {screen === 1 ? (
+          <main key="welcome" className="pa-consent pa-welcome">
+            <h2>{t.welcome.greeting}</h2>
+            <p>{t.welcome.question}</p>
+            <div className="row">
+              {LANGUAGES.map((l) => (
+                <button key={l} className={l === "english" ? "primary" : "ghost"} disabled={l !== "english"} onClick={() => go(2)}>
+                  {t.welcome[l]}
+                  {l !== "english" && <small>{t.welcome.soon}</small>}
+                </button>
+              ))}
+            </div>
+          </main>
+        ) : (
+          <main key="invite" className="pa-invite">
+            <p dir="auto">{t.inviteText}</p>
+            <p dir="auto">{t.inviteQuestion}</p>
+            <button onClick={() => go(3)}>{t.inviteButton}</button>
+          </main>
+        )}
+      </>
     );
   }
   return (
