@@ -127,7 +127,7 @@ export default function SharedScreen() {
   );
 }
 
-/** One participant's window: name, progress, object, story and the labelled studio picture as they arrive. */
+/** One participant's window: name, progress, object, answers and the labelled studio picture as they arrive. */
 function Window({ p, t }: { p: ScreenParticipant; t: ScreenState["t"] }) {
   const svg = useMemo(
     () => (p.labelled ? buildAnnotationSvg(p.labelled.features, { href: p.labelled.url, width: p.labelled.w, height: p.labelled.h, background: p.labelled.bg }) : ""),
@@ -155,12 +155,15 @@ function Window({ p, t }: { p: ScreenParticipant; t: ScreenState["t"] }) {
           <h4>{p.object.name}</h4>
         </div>
       )}
-      {p.story && (
-        <blockquote className="pb-story" dir="auto">
-          {p.story.split("\n").map((l, i) => (
-            <p key={i}>{l}</p>
+      {p.told.length > 0 && (
+        <dl className={`pb-told ${p.told.length > 1 ? "" : "one"}`}>
+          {p.told.map(({ q, a }, i) => (
+            <div key={i}>
+              {q && <dt>{q}</dt>}
+              <dd dir="auto">{a}</dd>
+            </div>
           ))}
-        </blockquote>
+        </dl>
       )}
       {!p.object && !p.done && <p className="pb-wait">{t.workingText}</p>}
     </article>

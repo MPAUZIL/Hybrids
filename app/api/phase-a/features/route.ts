@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const n = parseProjectNumber(body.project);
     const pid = parseParticipantId(body.p);
     const settings = await loadSettings();
-    const { features: cfg } = settings;
+    const { features: cfg, phaseA } = settings;
     const project = await readProject(n);
     const p = project.participants[pid - 1];
     if (p.stage !== "features") throw new FlowError("This step is not open.");
@@ -72,7 +72,7 @@ export async function POST(req: Request) {
       if (hasPoints(p.object.physicalFeatures)) return reply();
       await runOnce(`features:${n}:${pid}:label`, async () => {
         if (hasPoints((await current()).object.physicalFeatures)) return;
-        const features = await analyseFeatures(cfg, p, jpeg);
+        const features = await analyseFeatures(cfg, phaseA.answersQuestions, p, jpeg);
         await updateParticipant(n, pid, (x) => {
           x.object.physicalFeatures = features;
         });

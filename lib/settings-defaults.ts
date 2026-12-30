@@ -87,14 +87,15 @@ export interface Settings {
     searchPlaceholder: string;
     confirmText: string;
     confirmButton: string;
-    /** Step 10: asks for a short story; Claude suggests three opening words, one per lined row, that the participant continues. */
-    storyQuestion: string;
-    storyLoading: string;
-    storySendButton: string;
-    /** Shown while no line is continued yet; sending waits. */
-    storyEmpty: string;
-    /** Step 11. */
-    meaningQuestion: string;
+    /** Steps 10–11: one form with five questions about the object. */
+    answersText: string;
+    answersQuestions: { why: string; who: string; where: string; when: string; memory: string };
+    answersButton: string;
+    answersMissing: string;
+    /** Under a box that is close to the limit: {n} {max} */
+    answersCount: string;
+    /** {max} */
+    answersTooLong: string;
     /** Step 12a: while Gemini creates the studio picture. */
     renderingLoading: string;
     /** Step 12b: while Claude labels the features. */
@@ -186,12 +187,6 @@ export interface Settings {
     peopleText: string;
     /** Placeholder: {n} */
     previousText: string;
-  };
-  story: {
-    model: string;
-    effort: Effort;
-    /** Suggests the three opening words (step 10) from the photo, the object name and the participant's cultural identity. */
-    system: string;
   };
   /** Step 12a: Gemini turns the participant's photo into a studio picture on black. */
   /** Step B3: Claude names and describes an approved object. userTemplate placeholders: {nameA} {nameB} {method} */
@@ -376,7 +371,7 @@ export interface Settings {
     system: string;
     /** Placeholders: {nameA} {nameB} */
     userTemplate: string;
-    /** Added after an object when its participant told a story about it (step A10). Placeholders: {name} {story} */
+    /** Added after an object with what its participant told about it (step A10). Placeholders: {name} {story} = the four questions and answers, or the story of an earlier project */
     storyText: string;
     /**
      * Gemini: one version. Sent with image 1 = object A, image 2 = object B, then the inspiration
@@ -618,7 +613,7 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     inviteQuestion: "Are you ready to continue?",
     inviteButton: "Yes",
     consentText:
-      "We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to suggest words to start your story, create a studio picture of your object and describe its features, and, later, to create hybrid objects and a storyboard with your partner; your name is never sent to them. Shall we begin?",
+      "We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to create a studio picture of your object and describe its features, and, later, to create hybrid objects and a storyboard with your partner; your name is never sent to them. Shall we begin?",
     acceptButton: "Yes, let's begin",
     declineButton: "No, thank you",
     detailsTitle: "Tell us a little about yourself",
@@ -649,12 +644,18 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     searchPlaceholder: "e.g. tea glass, prayer beads, drum…",
     confirmText: "Confirm your choice by naming your object.",
     confirmButton: "Confirm",
-    storyQuestion:
-      "Think of a time this object is used. Here are three beginnings to help you remember. Continue one or more of them with your own memory: who, where, when. You can also change the opening words.",
-    storyLoading: "Choosing a few words to help you begin…",
-    storySendButton: "Send my story",
-    storyEmpty: "Please continue at least one of the beginnings with your own memory.",
-    meaningQuestion: "Why is it meaningful to you?",
+    answersText: "Tell us about your object. Please answer briefly: a few words or a sentence or two are enough.",
+    answersQuestions: {
+      why: "Why is it being used?",
+      who: "Who uses it?",
+      where: "Where is it used?",
+      when: "When and how frequently is it used?",
+      memory: "What memory do you have that is connected to this object?",
+    },
+    answersButton: "Continue",
+    answersMissing: "Please fill in this field.",
+    answersCount: "{n} / {max} words",
+    answersTooLong: "Please shorten this answer to {max} words.",
     renderingLoading: "Creating a studio picture of your object…",
     featuresLoading: "Finding its colours, materials, textures and parts…",
     rerenderButton: "Create the picture again",
@@ -673,7 +674,7 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     readyLabel: "Ready",
     b1Title: "Meet each other's objects",
     b1Text:
-      "Take turns presenting your object to your partner: what it is, how it is used, and why it matters to you. The pictures, labels and stories on the screen can help you.",
+      "Take turns presenting your object to your partner: what it is, how it is used, and why it matters to you. The pictures, labels and answers on the screen can help you.",
     moveButton: "Move to next stage",
     b1Confirm: "Have you both presented your objects?",
     yesButton: "Yes",
@@ -787,17 +788,6 @@ Style: {style}.
 The people: {characters}`,
     peopleText: "Photo {n} shows how the people of this storyboard look. Whoever of them is in this scene has the same face, hair and clothes, drawn in the same style. Do not copy their row or their poses: compose this scene anew from its description, and leave out everyone who is not in it. If the scene has no people, draw none.",
     previousText: "Photo {n} is the earlier version of this very picture. Keep its composition and details, and change only what the scene description above now says differently.",
-  },
-  story: {
-    model: "claude-opus-5-5",
-    effort: "low",
-    system: `You help a workshop participant begin a short story about an object that carries part of their cultural identity.
-You receive a photo of the object, its name, and the cultural identity the participant described.
-Do not write a story. Choose three short openings that invite the participant to write a sentence from their own memory of one moment when this object is used.
-Each opening is one word, two words, or three words in a row, and is the start of a sentence (for example "Every winter," or "My grandmother" or "The smell of"). Let each one point in a different direction: who, where, when.
-Make them fit the participant's cultural background and the object's real use in that culture, in plain everyday words. Do not invent names or details that the participant should tell. No underscores, dots or ellipses.
-Write in English, unless the cultural identity was written in another language; then write in that language.
-Return the three openings.`,
   },
   naming: {
     model: "claude-opus-5-5",
@@ -1067,7 +1057,7 @@ Be respectful and precise about each culture; do not invent meanings an object d
     userTemplate: 'A is "{nameA}". B is "{nameB}". Find the features of both.',
     storyText: `What the participant who brought the {name} told about it:
 {story}
-Let the meanings rest on this story too, not only on the picture. It is one person's account: do not present it as a fact about a whole culture, and leave names of people and private details out of everything you return.`,
+Let the meanings rest on these words too, not only on the picture. It is one person's account: do not present it as a fact about a whole culture, and leave names of people and private details out of everything you return.`,
     imagePrompt: `Create one photograph of a neutral ceramic object: {neutral}, into which symbolic and aesthetic features of two identity objects from different cultures are poured.
 
 The first image is the {nameA}. From it, the object takes:
@@ -1384,6 +1374,9 @@ Look closely at what is really in each picture. better: "first" or "second", the
 const OUTDATED: [group: string, key: string, old: string][] = [
   ["rendering", "prompt", "Background: Solid pure matte black (#000000)"], // the studio picture is transparent now
   ["phaseA", "consentText", "Hello, and welcome. We invite you"], // step A1 is three screens now
+  ["phaseA", "consentText", "to suggest words to start your story"], // Claude no longer suggests opening words
+  ["phaseB", "b1Text", "labels and stories on the screen"], // steps A10–A11 are five questions now
+  ["symbolicTransfer", "storyText", "rest on this story too"],
   ["phaseA", "objectIntro", "Think of an object you care about"], // step A4 is two screens now
   ["phaseA", "uploadRightsCheckbox", "I confirm the statement above"], // the statement is closed now, so the box says what it is
   ["mechanisms", "saveButton", "Save this hybrid"],

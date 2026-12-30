@@ -12,14 +12,17 @@ import {
 } from "./store";
 import { currentTheme } from "./theme";
 import {
+  ANSWER_KEYS,
+  ANSWER_MAX_WORDS,
+  countWords,
   emptyParticipant,
   type ChatMessage,
+  type ObjectAnswers,
   type Participant,
   type Project,
   type SessionView,
   type Stage,
   shownName,
-  storyLines,
 } from "./types";
 
 export class FlowError extends Error {}
@@ -48,9 +51,8 @@ export type Action =
   | { action: "consent" }
   | { action: "decline" }
   | { action: "details"; firstName: string; lastName?: string; culturalIdentity: string }
-  | { action: "answer"; text: string }
   | { action: "confirmObject"; name: string; /** The theme on the participant's screen. */ theme?: string }
-  | { action: "story"; lines: string[] }
+  | { action: "answers"; answers: ObjectAnswers }
   | { action: "finish" };
 
 export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Project> {
@@ -90,19 +92,6 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         return;
       }
 
-      case "answer": {
-        const text = required(a.text);
-        if (p.stage === "analysis") {
-          // Step 11: the only question left after the story.
-          say(p, "user", text);
-          p.object.analysis.personalMeaning = text;
-          p.stage = "features";
-        } else {
-          throw new FlowError("This step doesn't take a typed answer.");
-        }
-        return;
-      }
-
       case "confirmObject": {
         expect("object");
         const name = required(a.name).slice(0, 120);
@@ -123,22 +112,23 @@ export async function runAction(n: number, pid: 1 | 2, a: Action): Promise<Proje
         say(p, "bot", t.confirmText);
         say(p, "user", name);
         p.stage = "story";
-        say(p, "bot", t.storyQuestion);
         return;
       }
 
-      case "story": {
-        // Step 10: one line per opening; at least one must be continued. Lines left with only the opening are dropped.
-        expect("story");
-        const story = (p.object.story ??= { openings: [], text: "" });
-        if (!story.openings?.length) throw new FlowError("The opening words aren't ready yet.");
-        const lines = storyLines(a.lines, story.openings);
-        if (!lines.length) throw new FlowError(t.storyEmpty);
-        const text = lines.join("\n");
-        story.text = text;
-        say(p, "user", text);
-        p.stage = "analysis";
-        say(p, "bot", t.meaningQuestion);
+      case "answers": {
+        // Steps 10–11: one form, all five answers.
+        expect("story", "analysis");
+        const answers = Object.fromEntries(
+          ANSWER_KEYS.map((k) => {
+            const v: unknown = a.answers?.[k];
+            const text = typeof v === "string" ? v.trim() : "";
+            if (!countWords(text)) throw new FlowError(t.answersMissing);
+            if (countWords(text) > ANSWER_MAX_WORDS || text.length > 2000) throw new FlowError(fill(t.answersTooLong, { max: ANSWER_MAX_WORDS }));
+            return [k, text];
+          }),
+        ) as ObjectAnswers;
+        p.object.answers = answers;
+        p.stage = "features";
         return;
       }
 

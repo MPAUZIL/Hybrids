@@ -144,16 +144,11 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid 
 .pa-details [aria-invalid=true]{border-color:#f87171}
 .pa-details small.pa-missing{color:#ffb4b4;margin:6px 0 0}
 
-/* chat */
-.pa-chatpage{min-height:calc(100vh - 56px)}
-.pa-chat{display:flex;flex-direction:column;gap:8px;flex:1}
-.bubble{max-width:85%;padding:10px 14px;border-radius:16px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
-.bubble.bot{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
-.bubble.user{align-self:flex-end;background:var(--mix);color:var(--on-accent);border-bottom-right-radius:4px}
-.bubble.pending{opacity:.6}
-.pa-input{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 6px}
-.pa-input textarea{min-height:46px;max-height:140px;resize:none}
-.pa-input .primary{padding:0 18px}
+/* steps 10–11 */
+.pa-answers .pa-details{margin-top:16px}
+.pa-answers .pa-details p{font-size:17px;line-height:1.5;margin:0}
+.pa-answers textarea{scroll-margin-top:130px} /* its question stays visible under the sticky object */
+.pa-details small.pa-count{margin:6px 0 0;text-align:end}
 
 /* steps 4–9 */
 .pa-guide{flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px;width:100%;max-width:640px;margin:0 auto}
@@ -629,15 +624,6 @@ a.cl-thumb{display:block}
 .pa-alt .pa-option h3{font-size:15px;color:var(--ink)}
 .pa-back{align-self:flex-start}
 
-/* Step 10: three lined rows that start with Claude's opening words; the lines are only drawn, not typed */
-.pa-story-q{font-size:17px;line-height:1.5;margin:4px 0 10px}
-.pa-story-sheet{background:var(--surface);border:1px solid var(--mix);border-radius:12px;padding:10px 14px 14px;display:grid;gap:14px}
-.pa-story-row{--lh:36px;min-height:0;width:100%;display:block;font:inherit;font-size:17px;line-height:var(--lh);color:var(--ink);border:0;outline:0;resize:none;overflow:hidden;padding:0 2px;
-  background:transparent repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - 1px),var(--muted) calc(var(--lh) - 1px),var(--muted) var(--lh));background-attachment:local}
-.pa-story-row:focus,.pa-story-row:focus-visible{outline:none;box-shadow:none;border:0;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - 1px),var(--mix) calc(var(--lh) - 1px),var(--mix) var(--lh))}
-.pa-story-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
-.pa-story-foot small{color:var(--muted)}
-
 /* Step 12: studio picture with labelled arrows */
 .pa-annotated{position:relative;background:#000;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
 .pa-annotated img{display:block;max-width:100%;max-height:70vh;margin:0 auto}
@@ -670,8 +656,11 @@ a.cl-thumb{display:block}
 .pb-labelled{width:100%}
 .pb-labelled svg{width:100%;height:auto;max-height:46vh;display:block;border-radius:12px}
 .pb-object h4{margin:0;font-size:22px}
-.pb-story{margin:0;font-size:19px;line-height:1.5;border-left:3px solid var(--mix);padding:2px 0 2px 14px;color:var(--ink)}
-.pb-story p{margin:0 0 6px}
+.pb-told{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.pb-told.one{grid-template-columns:1fr}
+.pb-told>div{border-left:3px solid var(--mix);padding-left:12px;min-width:0}
+.pb-told dt{color:var(--muted);font-size:15px;margin:0 0 2px}
+.pb-told dd{margin:0;font-size:18px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere}
 .pb-wait{color:var(--muted);font-size:18px;margin:6px 0}
 
 /* Step 13: direct editing of the labels on the picture */

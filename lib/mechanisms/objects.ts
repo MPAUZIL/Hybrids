@@ -13,6 +13,7 @@ import { runOnce, storage } from "../storage";
 import { galleryLabel, readGalleryFile } from "../phase-a/gallery";
 import { drawStudioPicture } from "../phase-a/rendering";
 import { readImage, readProject } from "../phase-a/store";
+import { sharedAnswers } from "../phase-a/types";
 import type { MechObject, Side } from "./types";
 
 const PREFIX = "mechanisms/objects/";
@@ -73,10 +74,12 @@ export async function projectObjects(n: number): Promise<Record<Side, MechObject
 
 export const projectIds = (n: number): Record<Side, string> => ({ A: projectId(n, 1), B: projectId(n, 2) });
 
-/** What the participant told about the object in step A10; empty for the fixed objects. Only Method 4 sends it to Claude. */
-export async function storyOf(id: string): Promise<string> {
+/** What the participant told about the object in step A10, without the memory (A11); empty for the fixed objects. Only Method 4 sends it to Claude. */
+export async function toldOf(id: string): Promise<string> {
   const p = parseProjectId(id);
-  return p ? (await participantObject(p)).story?.text.trim() || "" : "";
+  if (!p) return "";
+  const [object, { phaseA }] = await Promise.all([participantObject(p), loadSettings()]);
+  return sharedAnswers(object, phaseA.answersQuestions).map(({ q, a }) => (q ? `${q}\n${a}` : a)).join("\n");
 }
 
 export async function listObjects(): Promise<MechObject[]> {

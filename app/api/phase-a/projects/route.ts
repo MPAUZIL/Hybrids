@@ -31,7 +31,7 @@ export async function GET(req: Request) {
       participants: p.participants.map((x) => ({
         id: x.participantId,
         name: fullName(x),
-        stage: x.stage,
+        stage: x.stage === "story" || x.stage === "analysis" ? "questions" : x.stage,
         step: STAGE_STEP[x.stage],
         objectName: x.object.name,
         theme: x.object.sharedTheme,

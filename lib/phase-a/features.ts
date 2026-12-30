@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { askClaude } from "../claude";
 import type { Settings } from "../settings-defaults";
 import { normalizeHex } from "./images";
-import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, type Participant, type PhysicalFeatures } from "./types";
+import { ANALYSIS_KEYS, ANSWER_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, type Participant, type PhysicalFeatures } from "./types";
 
 const pointed = {
   type: "array",
@@ -89,16 +89,18 @@ const imageBlock = (jpeg: Buffer): Anthropic.ContentBlockParam => ({
   source: { type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") },
 });
 
-/** What the participant told about the object: the story (step 10) and step 11, plus old answers from earlier projects. */
-function toldAbout(p: Participant) {
+/** What the participant told about the object: the five answers (steps 10–11), plus the story and answers of earlier projects. */
+function toldAbout(p: Participant, questions: Settings["phaseA"]["answersQuestions"]) {
   const parts: string[] = [];
+  const { answers, analysis } = p.object;
+  if (answers) for (const k of ANSWER_KEYS) parts.push(`${questions[k]}\n${answers[k]}`);
   if (p.object.story?.text) parts.push(`A short story about a time the object is used:\n${p.object.story.text}`);
-  for (const k of ANALYSIS_KEYS) if (p.object.analysis[k]?.trim()) parts.push(`${LEGACY_QUESTIONS[k]}\n${p.object.analysis[k]}`);
+  for (const k of ANALYSIS_KEYS) if (analysis?.[k]?.trim()) parts.push(`${LEGACY_QUESTIONS[k]}\n${analysis[k]}`);
   return parts.join("\n\n") || "(nothing)";
 }
 
 /** First pass (step 12b) on the studio picture. Sends the picture, the object's name and what the participant told about it — not their name or identity. */
-export async function analyseFeatures(cfg: Settings["features"], p: Participant, jpeg: Buffer) {
+export async function analyseFeatures(cfg: Settings["features"], questions: Settings["phaseA"]["answersQuestions"], p: Participant, jpeg: Buffer) {
   const size = await sizeOf(jpeg);
   const out = await askClaude<TableOut>({
     model: cfg.model,
@@ -107,7 +109,7 @@ export async function analyseFeatures(cfg: Settings["features"], p: Participant,
     schema: TABLE_SCHEMA,
     content: [
       imageBlock(jpeg),
-      { type: "text", text: `${sizeNote(size)}\n\nObject name: ${p.object.name}\n\nWhat the participant told about it:\n\n${toldAbout(p)}` },
+      { type: "text", text: `${sizeNote(size)}\n\nObject name: ${p.object.name}\n\nWhat the participant told about it:\n\n${toldAbout(p, questions)}` },
     ],
   });
   return fromOut(out, size);

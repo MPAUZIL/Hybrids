@@ -6,7 +6,7 @@ import { buildAnnotationSvg } from "./annotate";
 import { loadSettings } from "../settings-store";
 import { addProducts, addStoryboard } from "../phase-b/export";
 import { readImage, readProject } from "./store";
-import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
+import { ANALYSIS_KEYS, ANSWER_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, LEGACY_STORY_QUESTION, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
 
 async function toBuffer(wb: ExcelJS.Workbook) {
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -94,22 +94,19 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
       { header: "Question", key: "q", width: 50 },
       { header: "Answer", key: "a", width: 70 },
     ];
-    const story = p.object.story;
-    if (story?.openings?.length || story?.draft || story?.text) {
-      if (story.openings?.length) as.addRow({ step: "A10", field: "storyOpenings", q: "Opening words suggested by Claude", a: story.openings.join(" / ") });
-      if (story.draft) as.addRow({ step: "A10", field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story.draft });
-      as.addRow({ step: "A10", field: "story", q: phaseA.storyQuestion, a: story.text });
+    const { answers, story, analysis } = p.object;
+    const told = !!(story?.openings?.length || story?.draft || story?.text);
+    const old = ANALYSIS_KEYS.filter((k) => analysis?.[k]?.trim());
+    if (answers || (!told && !old.length)) {
+      for (const k of ANSWER_KEYS) as.addRow({ step: k === "memory" ? "A11" : "A10", field: k, q: phaseA.answersQuestions[k], a: answers?.[k] ?? "" });
     }
-    // Old projects have all six answers; new ones only step A11 (personalMeaning).
-    ANALYSIS_KEYS.forEach((k, i) => {
-      const a = p.object.analysis[k];
-      if (k === "personalMeaning" || a?.trim()) {
-        const q = k === "personalMeaning" && story ? phaseA.meaningQuestion : LEGACY_QUESTIONS[k];
-        // New numbering: the story is step A10 and this question A11; older projects keep their old step numbers.
-        const step = k === "personalMeaning" && story ? "A11" : 10 + i;
-        as.addRow({ step, field: k, q, a });
-      }
-    });
+    // Earlier projects: the short story and the question after it, or all six questions with their old step numbers.
+    if (told) {
+      if (story!.openings?.length) as.addRow({ step: "A10", field: "storyOpenings", q: "Opening words suggested by Claude", a: story!.openings.join(" / ") });
+      if (story!.draft) as.addRow({ step: "A10", field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story!.draft });
+      as.addRow({ step: "A10", field: "story", q: LEGACY_STORY_QUESTION, a: story!.text });
+    }
+    for (const k of old) as.addRow({ step: told && k === "personalMeaning" ? "A11" : 10 + ANALYSIS_KEYS.indexOf(k), field: k, q: LEGACY_QUESTIONS[k], a: analysis![k] });
     as.getColumn("a").alignment = { wrapText: true, vertical: "top" };
     as.getColumn("q").alignment = { wrapText: true, vertical: "top" };
     styleHeader(as);

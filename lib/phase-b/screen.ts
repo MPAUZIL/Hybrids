@@ -1,7 +1,7 @@
 /** Phase B shared screen: which project it shows, the little it may show about each participant, and the Phase B steps. */
 import { labelsReady } from "../phase-a/annotate";
 import { listProjectNumbers, readProject, updateProject } from "../phase-a/store";
-import { PHASE_B_STEPS, STAGE_STEP, shownName, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
+import { PHASE_B_STEPS, STAGE_STEP, sharedAnswers, shownName, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
 import type { Settings } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { storage } from "../storage";
@@ -30,7 +30,8 @@ export interface ScreenParticipant {
   step: number;
   done: boolean;
   object: { name: string; imageUrl: string } | null;
-  story: string;
+  /** The four answers of step A10 (never the memory), or the story of an earlier project with an empty question. */
+  told: { q: string; a: string }[];
   labelled: { url: string; w: number; h: number; bg?: string; features: PhysicalFeatures } | null;
 }
 
@@ -49,8 +50,8 @@ export interface ScreenState {
   t: Settings["phaseB"];
 }
 
-/** Only what may be shown on the big screen: first name, object, story and the labelled picture — never identity or the A11 answer. */
-function forScreen(p: Participant): ScreenParticipant {
+/** Only what may be shown on the big screen: first name, object, four answers and the labelled picture — never identity or the memory (A11). */
+function forScreen(p: Participant, questions: Settings["phaseA"]["answersQuestions"]): ScreenParticipant {
   const o = p.object;
   const step = p.stage === "done" ? 14 : parseInt(STAGE_STEP[p.stage].slice(1), 10) || 1;
   const picked = !!o.name && step >= 10;
@@ -61,7 +62,7 @@ function forScreen(p: Participant): ScreenParticipant {
     step,
     done: p.phaseACompleted,
     object: picked ? { name: o.name, imageUrl: o.imageUrlOrData } : null,
-    story: step >= 11 ? o.story?.text || "" : "",
+    told: sharedAnswers(o, questions),
     labelled: r && labelsReady(o.physicalFeatures) ? { url: r.url, w: r.w, h: r.h, bg: r.bg, features: o.physicalFeatures } : null,
   };
 }
@@ -78,7 +79,7 @@ export async function screenState(): Promise<ScreenState> {
   // Asked before the project is read: a job that ends in between then shows as running for a moment, not as failed.
   let working = await isWorking(n);
   let project = await readProject(n);
-  const participants = project.participants.map(forScreen);
+  const participants = project.participants.map((p) => forScreen(p, settings.phaseA.answersQuestions));
   if (!participants.every((p) => p.done)) return { project: n, mode: "phaseA", participants, t };
 
   // Both finished A13: Phase B is on. Record when the current step started (once).
