@@ -47,9 +47,8 @@ export interface Settings {
     noAnswerText: string;
   };
   phaseA: {
-    /** Step A1, screen 1. Only English is active for now: `soon` is shown under the languages that can't be chosen yet. */
-    welcome: Record<"en" | "he" | "ar", { greeting: string; question: string; button: string; soon: string }>;
-    /** Step A1, screen 2. */
+    /** Step A1, screen 1, all in English. Only the English button is active for now: `soon` is shown under the other two. */
+    welcome: { greeting: string; question: string; english: string; hebrew: string; arabic: string; soon: string };
     inviteText: string;
     inviteQuestion: string;
     inviteButton: string;
@@ -606,9 +605,12 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
   },
   phaseA: {
     welcome: {
-      en: { greeting: "Hello, and welcome!", question: "Which language would you like to speak?", button: "English", soon: "" },
-      he: { greeting: "שלום, וברוכים הבאים!", question: "באיזו שפה נוח לך לשוחח?", button: "עברית", soon: "בקרוב" },
-      ar: { greeting: "مرحبًا، وأهلًا وسهلًا!", question: "ما اللغة المفضّلة لديك للمحادثة؟", button: "العربية", soon: "قريبًا" },
+      greeting: "Hello, and welcome!",
+      question: "Which language would you like to speak?",
+      english: "English",
+      hebrew: "Hebrew",
+      arabic: "Arabic",
+      soon: "Coming soon",
     },
     inviteText:
       "We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life.",

@@ -99,7 +99,7 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
   );
 }
 
-const LANGUAGES = ["en", "he", "ar"] as const;
+const LANGUAGES = ["english", "hebrew", "arabic"] as const;
 
 /** Step A1: greeting and language, invitation, consent. Nothing is saved before the consent, so a reload starts at the greeting. */
 function WelcomeStage({ t, act }: { t: T; act: (body: Record<string, unknown>) => Promise<boolean> }) {
@@ -119,21 +119,13 @@ function WelcomeStage({ t, act }: { t: T; act: (body: Record<string, unknown>) =
   if (screen === 1) {
     return (
       <main className="pa-consent pa-welcome">
-        <div>
-          {LANGUAGES.map((l) => (
-            <h2 key={l} lang={l} dir="auto">{t.welcome[l].greeting}</h2>
-          ))}
-        </div>
-        <div>
-          {LANGUAGES.map((l) => (
-            <p key={l} lang={l} dir="auto">{t.welcome[l].question}</p>
-          ))}
-        </div>
+        <h2>{t.welcome.greeting}</h2>
+        <p>{t.welcome.question}</p>
         <div className="row">
           {LANGUAGES.map((l) => (
-            <button key={l} lang={l} dir="auto" className={l === "en" ? "primary" : "ghost"} disabled={l !== "en"} onClick={() => go(2)}>
-              {t.welcome[l].button}
-              {l !== "en" && <small>{t.welcome[l].soon}</small>}
+            <button key={l} className={l === "english" ? "primary" : "ghost"} disabled={l !== "english"} onClick={() => go(2)}>
+              {t.welcome[l]}
+              {l !== "english" && <small>{t.welcome.soon}</small>}
             </button>
           ))}
         </div>
