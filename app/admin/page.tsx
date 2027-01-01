@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "@/lib/settings-defaults";
 import ProjectsPanel from "@/components/admin/ProjectsPanel";
 
-type Kind = "text" | "textarea" | "code" | "number" | "effort" | "claudeModel" | "geminiModel" | "checkbox" | "aspect";
+type Kind = "text" | "textarea" | "code" | "number" | "effort" | "claudeModel" | "geminiModel" | "checkbox" | "aspect" | "range";
 
 interface FieldDef {
   path: string;
@@ -12,7 +12,7 @@ interface FieldDef {
   help?: string;
   kind: Kind;
   rows?: number;
-  /** For numbers; 1–12 when not given. */
+  /** For numbers and sliders; 1–12 when not given. */
   min?: number;
   max?: number;
 }
@@ -46,35 +46,59 @@ const SECTIONS: SectionDef[] = [
     title: "Phase A texts",
     intro: "Every text the participant sees in steps A1–A14, in order.",
     fields: [
-      { path: "phaseA.consentText", label: "Step A1: welcome and consent", kind: "textarea", rows: 6 },
-      { path: "phaseA.acceptButton", label: "Step A1: accept button", kind: "text" },
-      { path: "phaseA.declineButton", label: "Step A1: decline button", kind: "text" },
-      { path: "phaseA.declinedNotice", label: "Step A1: shown after declining (back at the start, nothing saved)", kind: "text" },
-      { path: "phaseA.nameQuestion", label: "Step A2: name question", kind: "text" },
-      { path: "phaseA.identityQuestion", label: "Step A3: cultural identity question", kind: "textarea", rows: 2 },
-      { path: "phaseA.objectIntro", label: "Step A4: object intro", kind: "textarea", rows: 4 },
+      { path: "phaseA.welcome.greeting", label: "Step A1, screen 1: greeting", kind: "text" },
+      { path: "phaseA.welcome.question", label: "Step A1, screen 1: language question", kind: "text" },
+      { path: "phaseA.welcome.english", label: "Step A1, screen 1: English button", kind: "text" },
+      { path: "phaseA.welcome.hebrew", label: "Step A1, screen 1: Hebrew button (not active yet)", kind: "text" },
+      { path: "phaseA.welcome.arabic", label: "Step A1, screen 1: Arabic button (not active yet)", kind: "text" },
+      { path: "phaseA.welcome.soon", label: "Step A1, screen 1: under the buttons that are not active yet", kind: "text" },
+      { path: "phaseA.inviteText", label: "Step A1, screen 2: invitation", kind: "textarea", rows: 4 },
+      { path: "phaseA.inviteQuestion", label: "Step A1, screen 2: question", kind: "text" },
+      { path: "phaseA.inviteButton", label: "Step A1, screen 2: button", kind: "text" },
+      { path: "phaseA.consentText", label: "Step A1, screen 3: consent", kind: "textarea", rows: 5 },
+      { path: "phaseA.acceptButton", label: "Step A1, screen 3: accept button", kind: "text" },
+      { path: "phaseA.declineButton", label: "Step A1, screen 3: decline button (back to screen 1, nothing saved)", kind: "text" },
+      { path: "phaseA.detailsTitle", label: "Steps A2–A3: title of the form", kind: "text" },
+      { path: "phaseA.firstNameLabel", label: "Steps A2–A3: first name", kind: "text", help: "Required. This is the only name the partner and the shared screen show." },
+      { path: "phaseA.lastNameLabel", label: "Steps A2–A3: last name", kind: "text", help: "Not required. Shown only on this page and in the export." },
+      { path: "phaseA.identityLabel", label: "Steps A2–A3: cultural background", kind: "text", help: "Required." },
+      { path: "phaseA.identityHint", label: "Steps A2–A3: examples under “cultural background”", kind: "text" },
+      { path: "phaseA.detailsButton", label: "Steps A2–A3: button", kind: "text" },
+      { path: "phaseA.detailsMissing", label: "Steps A2–A3: message under a required field left empty", kind: "text" },
+      { path: "phaseA.objectGuide", label: "Step A4, screen 1: guidance", kind: "textarea", rows: 3 },
+      { path: "phaseA.objectThemeGuide", label: "Step A4, screen 1: guidance while the shared theme is on", kind: "textarea", rows: 4, help: "{theme} = the shared theme. Switch it on and write the theme at the top of the Projects tab." },
+      { path: "phaseA.objectGuideButton", label: "Step A4, screen 1: button", kind: "text" },
+      { path: "phaseA.objectIntro", label: "Step A4, screen 2: text above the choices", kind: "textarea", rows: 2 },
+      { path: "phaseA.objectBackButton", label: "Step A4, screen 2: link back to screen 1", kind: "text" },
       { path: "phaseA.uploadText", label: "Step A5: upload", kind: "text" },
-      { path: "phaseA.uploadRightsText", label: "Step A5: rights statement", kind: "textarea", rows: 4, help: "Shown above the upload box. The participant must tick the checkbox before uploading; the time of confirmation is saved and exported." },
-      { path: "phaseA.uploadRightsCheckbox", label: "Step A5: rights checkbox", kind: "text" },
+      { path: "phaseA.uploadRightsText", label: "Step A5: full rights statement", kind: "textarea", rows: 4, help: "Closed at first; opens from the link." },
+      { path: "phaseA.uploadRightsCheckbox", label: "Step A5: rights checkbox", kind: "textarea", rows: 2, help: "The participant must tick it before uploading; the time of confirmation is saved and exported. Because the full statement is closed, this sentence should name what is agreed to." },
+      { path: "phaseA.uploadRightsLink", label: "Step A5: link that opens the full statement", kind: "text" },
       { path: "phaseA.noPhotoButton", label: "Steps A6–A7: button that opens gallery and web search", kind: "text" },
       { path: "phaseA.backToUploadButton", label: "Steps A6–A7: button back to upload", kind: "text" },
+      { path: "phaseA.themeHint", label: "Steps A6–A7: line above the gallery and search while the shared theme is on", kind: "text", help: "{theme} = the shared theme" },
       { path: "phaseA.galleryText", label: "Step A6: gallery", kind: "text", help: "Pictures come from the Identity_objects_gallery folder. Add files there; the file name becomes the caption." },
       { path: "phaseA.searchText", label: "Step A7: web search", kind: "text", help: "Search returns only openly licensed images (Openverse, fallback Wikimedia Commons)." },
       { path: "phaseA.searchPlaceholder", label: "Step A7: search box placeholder", kind: "text" },
       { path: "phaseA.confirmText", label: "Step A9: confirm by naming", kind: "text" },
       { path: "phaseA.confirmButton", label: "Step A9: confirm button", kind: "text" },
-      { path: "phaseA.storyQuestion", label: "Step A10: story request", kind: "textarea", rows: 3, help: "Shown above three lined rows, each starting with opening words suggested by Claude (see the Story openings tab). The participant continues one or more rows and may change the opening words." },
-      { path: "phaseA.storyLoading", label: "Step A10: while the story is prepared", kind: "text" },
-      { path: "phaseA.storySendButton", label: "Step A10: send button", kind: "text" },
-      { path: "phaseA.storyEmpty", label: "Step A10: message while no row is continued (sending waits)", kind: "text" },
-      { path: "phaseA.meaningQuestion", label: "Step A11: question", kind: "text" },
+      { path: "phaseA.answersText", label: "Steps A10–A11: text above the questions", kind: "textarea", rows: 2 },
+      { path: "phaseA.answersQuestions.why", label: "Step A10: question 1", kind: "text", help: "Questions 1–4 are the same as in step B4 (Phase B texts tab), so the answers can be compared. If you change one here, change it there too. The answers are shown on the shared screen and sent to Claude for the labels and in Method 4." },
+      { path: "phaseA.answersQuestions.who", label: "Step A10: question 2", kind: "text" },
+      { path: "phaseA.answersQuestions.where", label: "Step A10: question 3", kind: "text" },
+      { path: "phaseA.answersQuestions.when", label: "Step A10: question 4", kind: "text" },
+      { path: "phaseA.answersQuestions.memory", label: "Step A11: question 5, a memory", kind: "text", help: "Not shown on the shared screen or sent to the methods; sent to Claude only for the labels of step A12." },
+      { path: "phaseA.answersButton", label: "Steps A10–A11: button", kind: "text" },
+      { path: "phaseA.answersMissing", label: "Steps A10–A11: message under an empty answer", kind: "text" },
+      { path: "phaseA.answersCount", label: "Steps A10–A11: word counter (from 40 words)", kind: "text", help: "Placeholders: {n} {max}" },
+      { path: "phaseA.answersTooLong", label: "Steps A10–A11: message under an answer that is too long", kind: "text", help: "Placeholder: {max} (50 words)" },
       { path: "phaseA.renderingLoading", label: "Step A12: while the studio picture is created", kind: "text" },
       { path: "phaseA.rerenderButton", label: "Step A12: button to create the picture again", kind: "text" },
       { path: "phaseA.renderFallbackNote", label: "Step A12: note when Gemini failed and the own photo is used", kind: "text" },
       { path: "phaseA.featuresLoading", label: "Step A12: while the labels are found", kind: "text" },
       { path: "phaseA.featuresText", label: "Step A13: text above the labelled picture", kind: "textarea", rows: 3, help: "The participant edits the labels directly on the picture (no chat, no AI)." },
       { path: "phaseA.moveButton", label: "Step A13: move-on button", kind: "text" },
-      { path: "phaseA.finalText", label: "Step A14: final text", kind: "textarea", rows: 3, help: "{partner} = the partner’s name" },
+      { path: "phaseA.finalText", label: "Step A14: final text", kind: "textarea", rows: 3, help: "{partner} = the partner’s first name" },
       { path: "phaseA.partnerFallback", label: "Step A14: used while the partner’s name is unknown", kind: "text" },
     ],
   },
@@ -93,7 +117,21 @@ const SECTIONS: SectionDef[] = [
       { path: "phaseB.b1Confirm", label: "Step B1: question after the move-on button", kind: "text" },
       { path: "phaseB.yesButton", label: "Steps B1 and B4: yes", kind: "text" },
       { path: "phaseB.notYetButton", label: "Steps B1 and B4: not yet", kind: "text" },
-      { path: "phaseB.b2Sentences", label: "Step B2: the four sentences written in the sand", kind: "textarea", rows: 7, help: "Four sentences, each on its own line; the fourth is the question. Longer sentences are written in smaller letters. After Save, the shared screen changes within a few seconds." },
+      { path: "phaseB.b2Sentences", label: "Step B2: the four sentences over the sea film", kind: "textarea", rows: 7, help: "Four sentences, each on its own line; the fourth is the question. After Save, the shared screen changes within a few seconds." },
+      { path: "phaseB.b2Darkness", label: "Step B2: how dark the film is (%)", kind: "range", min: -20, max: 80, help: "0 = the film as it is. To the right it gets darker, to the left a little brighter. The sentences and the button stay bright. After Save, the shared screen changes within a few seconds." },
+      { path: "phaseB.b3Title", label: "Step B3: title", kind: "text" },
+      { path: "phaseB.b3Text", label: "Step B3: instructions", kind: "textarea", rows: 4 },
+      { path: "phaseB.b3Preparing", label: "Step B3: while the objects are prepared", kind: "text" },
+      { path: "phaseB.b3Bank", label: "Step B3: title of the bank of products", kind: "text" },
+      { path: "phaseB.b3BankEmpty", label: "Step B3: empty bank", kind: "text" },
+      { path: "phaseB.b3BankText", label: "Step B3: when there are products", kind: "text" },
+      { path: "phaseB.b3Choose", label: "Step B3: choose the final object", kind: "text" },
+      { path: "phaseB.b3Confirm", label: "Step B3: question before the final choice", kind: "text" },
+      { path: "phaseB.b3Close", label: "Step B3: close a product", kind: "text" },
+      { path: "phaseB.b3Back", label: "Step B3: back to the menu", kind: "text" },
+      { path: "phaseB.b3LeaveQuestion", label: "Step B3: question when leaving a method", kind: "text" },
+      { path: "phaseB.b3Leave", label: "Step B3: leave", kind: "text" },
+      { path: "phaseB.b3Stay", label: "Step B3: stay", kind: "text" },
       { path: "phaseB.b4Title", label: "Step B4: title", kind: "text" },
       { path: "phaseB.b4Text", label: "Step B4: text above the four questions", kind: "textarea", rows: 2 },
       { path: "phaseB.b4Why", label: "Step B4: question 1", kind: "text" },
@@ -130,6 +168,17 @@ const SECTIONS: SectionDef[] = [
     ],
   },
   {
+    id: "naming",
+    title: "Naming (B3)",
+    intro: "Step B3: when the pair approves an object, Claude describes it in one sentence for the storyboard, and names it if they didn't. It sees the picture and the names of the two objects. Method 7 (Side by Side) already has both.",
+    fields: [
+      { path: "naming.model", label: "Claude model", kind: "claudeModel" },
+      { path: "naming.effort", label: "Effort", kind: "effort" },
+      { path: "naming.system", label: "System prompt", kind: "code", rows: 10 },
+      { path: "naming.userTemplate", label: "Request message", kind: "code", rows: 2, help: "Placeholders: {nameA} {nameB} {method}" },
+    ],
+  },
+  {
     id: "storyboard",
     title: "Storyboard (B4)",
     intro: "Step B4 on the shared screen. Claude sees the hybrid object and what the pair wrote (never their names, identities or Phase A answers), asks at most two follow-up questions per answer, writes six panels and changes them on request. Gemini draws each panel with the model of the Image tab.",
@@ -147,19 +196,9 @@ const SECTIONS: SectionDef[] = [
     ],
   },
   {
-    id: "story",
-    title: "Story openings",
-    intro: "Step A10. Claude sees the object photo, its name and the participant’s cultural identity (never their name) and suggests three opening words (one to three words each), one per row, which the participant continues from their own memory.",
-    fields: [
-      { path: "story.model", label: "Claude model", kind: "claudeModel" },
-      { path: "story.effort", label: "Effort", kind: "effort" },
-      { path: "story.system", label: "System prompt: opening words", kind: "code", rows: 12, help: "Claude returns three openings; each is cut to at most three words." },
-    ],
-  },
-  {
     id: "features",
     title: "Studio picture & labels",
-    intro: "Steps A12–A13. First Gemini turns the participant’s photo into a studio picture on black. Then Claude sees that picture, the object’s name, the participant’s story and their step-A11 answer (never their name or identity) and names the colours, materials, textures and parts, each with a point on the picture; the app draws the labels and arrows. In step A13 the participant corrects the labels directly on the picture, without AI.",
+    intro: "Steps A12–A13. First Gemini turns the participant’s photo into a studio picture on black. Then Claude sees that picture, the object’s name, the participant’s five answers from steps A10–A11 (never their name or identity) and names the colours, materials, textures and parts, each with a point on the picture; the app draws the labels and arrows. In step A13 the participant corrects the labels directly on the picture, without AI.",
     fields: [
       {
         path: "rendering.model",
@@ -167,7 +206,7 @@ const SECTIONS: SectionDef[] = [
         kind: "geminiModel",
         help: "Leave empty to use the model of the Image tab, else GEMINI_IMAGE_MODEL from .env.local (or gemini-2.5-flash-image). If Gemini fails, the participant’s own photo is labelled instead.",
       },
-      { path: "rendering.prompt", label: "Studio picture prompt", kind: "code", rows: 12, help: "Sent to Gemini together with the participant’s photo. Placeholder: {object_name} (the name the participant gave the object)." },
+      { path: "rendering.prompt", label: "Studio picture prompt", kind: "code", rows: 12, help: "Sent to Gemini together with the participant’s photo. Placeholders: {object_name} (the name the participant gave the object) and {background_colour} (green, blue or magenta, whichever the photo has least of; the app then removes it, so keep it in the prompt)." },
       { path: "rendering.aspectRatio", label: "Studio picture aspect ratio", kind: "aspect", help: "Empty = the model decides." },
       { path: "features.model", label: "Claude model (labels)", kind: "claudeModel" },
       { path: "features.effort", label: "Effort", kind: "effort" },
@@ -291,6 +330,7 @@ const SECTIONS: SectionDef[] = [
       { path: "symbolicTransfer.effort", label: "Effort", kind: "effort" },
       { path: "symbolicTransfer.system", label: "System prompt: features of both objects", kind: "code", rows: 26, help: "Placeholders: {name} {inspiration} {principle} {rules}. Claude returns for each object: function and features (kind symbolic/aesthetic, label, text shown on hover, ceramic for Gemini)." },
       { path: "symbolicTransfer.userTemplate", label: "Request message", kind: "code", rows: 2, help: "Placeholders: {nameA} {nameB}" },
+      { path: "symbolicTransfer.storyText", label: "Added with what the participant told (step A10)", kind: "code", rows: 4, help: "Only in step B3. Placeholders: {name} and {story} (the four questions with the answers; the story in earlier projects). The memory is not sent." },
       { path: "symbolicTransfer.imagePrompt", label: "Gemini prompt: one version", kind: "code", rows: 20, help: "Sent with image 1 = Participant 1's object, image 2 = Participant 2's object, then the inspiration pictures (when on), then the current version (when the neutral object stays the same). Placeholders: {neutral} (one of the three texts below) {nameA} {nameB} {fromA} {fromB} (one line per chosen feature) {ceramic} {form} {references} {previous}" },
       { path: "symbolicTransfer.nothingText", label: "When nothing was taken from an object (inserted as {fromA} / {fromB})", kind: "text" },
       { path: "symbolicTransfer.sendInspiration", label: "Send pictures from mechanisms/Yantra di Terracotta to Gemini", kind: "checkbox", help: "Up to 3 of the larger pictures, as a reference for the spirit only." },
@@ -483,10 +523,11 @@ const SECTIONS: SectionDef[] = [
       { path: "mechanisms.chooseText", label: "Alternatives: text", kind: "textarea", rows: 2 },
       { path: "mechanisms.chooseButton", label: "Button: choose", kind: "text" },
       { path: "mechanisms.generateButton", label: "Button: generate version", kind: "text" },
-      { path: "mechanisms.saveButton", label: "Button: save", kind: "text" },
+      { path: "mechanisms.saveButton", label: "Button: approve the object", kind: "text" },
       { path: "mechanisms.savedText", label: "After saving", kind: "textarea", rows: 2 },
       { path: "mechanisms.menuTitle", label: "Menu title", kind: "text" },
-      { path: "mechanisms.comingSoon", label: "Menu: methods not built yet", kind: "text" },
+      { path: "mechanisms.nameHint", label: "Saving: hint under the name field", kind: "text" },
+      { path: "mechanisms.savingText", label: "Saving: while it is saved", kind: "text" },
       { path: "mechanisms.nameLabel", label: "Saving: name field label", kind: "text" },
       { path: "mechanisms.saveConfirmButton", label: "Saving: confirm button", kind: "text" },
     ],
@@ -855,6 +896,12 @@ function FieldInput({
     case "number":
       return (
         <input id={f.path} type="number" min={f.min ?? 1} max={f.max ?? 12} value={Number(value)} onChange={(e) => set(Number(e.target.value))} />
+      );
+    case "range":
+      return (
+        <label className="check">
+          <input id={f.path} type="range" min={f.min ?? 1} max={f.max ?? 12} value={Number(value)} onChange={(e) => set(Number(e.target.value))} /> {Number(value)}
+        </label>
       );
     case "checkbox":
       return (

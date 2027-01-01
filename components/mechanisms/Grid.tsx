@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import {
   COLOURS, COLOUR_PARAM, CUTS_PARAM, DEFAULT_COLOUR, DEFAULT_CUTS, DEFAULT_DENSITY, DEFAULT_TYPE, DENSITY_PARAM, ID, SQUARES, TYPES, TYPE_PARAM, cellCount,
@@ -11,7 +11,9 @@ import ParamControl from "./ParamControl";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
 import { cellAt, cellsOf, drawGrid, facesText, gridPicture, regrid, tone, type GridState } from "./cells";
 import { PAGE, layOut, loadImage, trim } from "./pages";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 
 type Texts = Settings["mechanisms"];
 type GridTexts = Pick<
@@ -68,6 +70,7 @@ const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
  * Clicking or dragging over the cells turns them over and reveals details of the hidden object.
  */
 export default function Grid() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [tx, setTx] = useState<GridTexts>(DEFAULT_SETTINGS.grid);
   const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
@@ -85,8 +88,6 @@ export default function Grid() {
   const [laid, setLaid] = useState<HTMLCanvasElement[] | null>(null);
   const pages = useMemo(() => laid && tone(laid, colour === 1), [laid, colour]);
   const [captures, setCaptures] = useState<Version[]>([]);
-  const [naming, setNaming] = useState<string | null>(null);
-  const [saved, setSaved] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [kept, setKept] = useState<Version[]>([]);
   /** Counts requests, so an answer that comes after "Back" or a newer request is ignored. */
@@ -102,7 +103,7 @@ export default function Grid() {
         if (j.grid) setTx((x) => ({ ...x, ...j.grid }));
       })
       .catch(() => {});
-    loadPair().then(setObj).catch((e) => setError(String(e)));
+    loadPair(session).then(setObj).catch((e) => setError(String(e)));
   }, []);
 
   useEffect(() => {
@@ -311,27 +312,20 @@ export default function Grid() {
     });
   };
 
-  const save = async () => {
-    if (naming === null || !obj) return;
-    // The object on show is saved as the final one; otherwise the grid as it is.
-    const k = result?.image ? keep() : null;
-    const v = k ? k.v : capture();
-    if (!v) return;
-    setError("");
-    try {
-      const r = await saveHybrid({
-        mechanism: ID,
-        ids: { A: obj.A.id, B: obj.B.id },
-        analysis: { front: "B", hidden: "A" },
-        versions: [...captures, ...(k ? k.all : [...kept, v])].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i),
-        chosenId: v.id,
-        name: naming.trim() || v.title,
-      });
-      setSaved(r.saved);
-      setNaming(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const save = async (name: string, request: string) => {
+    if (!obj) return;
+    // Only an object is saved as the result; the captured grids go with it as versions.
+    const k = keep();
+    if (!k) return;
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids: { A: obj.A.id, B: obj.B.id },
+      analysis: { front: "B", hidden: "A" },
+      versions: [...captures, ...k.all],
+      chosenId: k.v.id,
+      name,
+      request,
+    });
   };
 
   const busy = !!result && !result.image && !result.error;
@@ -339,7 +333,7 @@ export default function Grid() {
 
   return (
     <div className="cl">
-      <MethodMenu active={8} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={8} title={t.menuTitle} made={started} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -512,35 +506,7 @@ export default function Grid() {
               <button className="ghost" onClick={() => capture()} disabled={locked}>
                 {tx.captureButton}
               </button>
-              {naming === null ? (
-                <button
-                  className="ghost"
-                  onClick={() => setNaming(result?.image ? `Object ${kept.length + (result.keptId ? 0 : 1)}` : `Combination ${captures.length + 1}`)}
-                  disabled={!pages || busy}
-                >
-                  {t.saveButton}
-                </button>
-              ) : (
-                <form
-                  className="cl-name"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    save();
-                  }}
-                >
-                  <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                  <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                  <div className="row">
-                    <button className="primary" type="submit">
-                      {t.saveConfirmButton}
-                    </button>
-                    <button className="link" type="button" onClick={() => setNaming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-              {saved && naming === null && <small className="cl-saved">{t.savedText}</small>}
+              <Finish t={t} disabled={!result?.image} save={save} />
             </div>
           </section>
         )}

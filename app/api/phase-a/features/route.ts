@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import sharp from "sharp";
 import { analyseFeatures, hasPoints } from "@/lib/phase-a/features";
 import { FlowError, getView } from "@/lib/phase-a/flow";
 import { errorResponse } from "@/lib/phase-a/http";
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     const n = parseProjectNumber(body.project);
     const pid = parseParticipantId(body.p);
     const settings = await loadSettings();
-    const { features: cfg } = settings;
+    const { features: cfg, phaseA } = settings;
     const project = await readProject(n);
     const p = project.participants[pid - 1];
     if (p.stage !== "features") throw new FlowError("This step is not open.");
@@ -65,12 +66,13 @@ export async function POST(req: Request) {
     }
 
     {
-      const jpeg = await readImage(n, rendering.file);
+      // On white: the models handle transparency unevenly.
+      const jpeg = await sharp(await readImage(n, rendering.file)).flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
       // 16b. If it was already labelled (page reloaded), just return it.
       if (hasPoints(p.object.physicalFeatures)) return reply();
       await runOnce(`features:${n}:${pid}:label`, async () => {
         if (hasPoints((await current()).object.physicalFeatures)) return;
-        const features = await analyseFeatures(cfg, p, jpeg);
+        const features = await analyseFeatures(cfg, phaseA.answersQuestions, p, jpeg);
         await updateParticipant(n, pid, (x) => {
           x.object.physicalFeatures = features;
         });

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import { ID, PARAMS } from "@/lib/mechanisms/clash";
-import { MethodMenu, ObjectColumn } from "./Shell";
+import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 import type { MechObject, ObjectAnalysis, Params, Side, Variation, Version } from "@/lib/mechanisms/types";
 import ParamControl from "./ParamControl";
 
@@ -52,10 +54,10 @@ function Picture({ v, loading, onRetry }: { v: Version; loading: string; onRetry
  * object B, the hybrid, object A, and the sliders side by side below once the pair has chosen.
  */
 export default function Clash() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [m, setM] = useState<MechTexts>(DEFAULT_SETTINGS.clash);
-  const [objects, setObjects] = useState<MechObject[]>([]);
-  const [ids, setIds] = useState<Record<Side, string>>({ A: "", B: "" });
+  const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
   const [analysis, setAnalysis] = useState<Record<Side, ObjectAnalysis> | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
   /** The preferred version shown large in the middle ("" = not chosen yet). */
@@ -65,15 +67,6 @@ export default function Clash() {
   const [draft, setDraft] = useState<Params>({});
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
-  /** The hybrid's name while the participants edit it before saving (null = not saving). */
-  const [naming, setNaming] = useState<string | null>(null);
-
-  const loadObjects = async () => {
-    const j = await fetch("/api/mechanisms/objects").then((r) => r.json());
-    setObjects(j.objects || []);
-    return (j.objects || []) as MechObject[];
-  };
 
   useEffect(() => {
     fetch("/api/settings?scope=mechanisms")
@@ -83,22 +76,12 @@ export default function Clash() {
         if (j.clash) setM(j.clash);
       })
       .catch(() => {});
-    loadObjects()
-      .then((list) => {
-        // ?a=…&b=… (from the mechanisms list) picks the objects; otherwise the first two.
-        const q = new URLSearchParams(window.location.search);
-        const pick = (k: string, fallback: number) => list.find((o) => o.id === q.get(k))?.id || list[fallback]?.id || "";
-        setIds({ A: pick("a", 0), B: pick("b", 1) });
-      })
+    loadPair(session)
+      .then(setObj)
       .catch((e) => setError(String(e)));
   }, []);
 
-  const obj = useMemo(() => {
-    const find = (id: string) => objects.find((o) => o.id === id);
-    const A = find(ids.A), B = find(ids.B);
-    return A && B ? ({ A, B } as Record<Side, MechObject>) : null;
-  }, [objects, ids]);
-
+  const ids = obj ? { A: obj.A.id, B: obj.B.id } : { A: "", B: "" };
   const alternatives = versions.filter((v) => v.id.startsWith("alt-"));
   const later = versions.filter((v) => !v.id.startsWith("alt-"));
   const current = versions.find((v) => v.id === currentId);
@@ -108,7 +91,6 @@ export default function Clash() {
     setVersions([]);
     setCurrentId("");
     setChosenAlt("");
-    setSaved("");
     setError("");
   };
 
@@ -152,7 +134,6 @@ export default function Clash() {
     if (v.id.startsWith("alt-")) setChosenAlt(v.id);
     setCurrentId(v.id);
     setDraft({ ...v.params });
-    setSaved("");
   };
 
   const setParam = (key: string, value: string | number) => {
@@ -183,32 +164,22 @@ export default function Clash() {
     };
     setVersions((vs) => [...vs, v]);
     setCurrentId(v.id);
-    setSaved("");
     // Same base: send the current picture so the new version evolves from it.
     const previous = current.params.base === draft.base ? current.image : undefined;
     await draw(v, previous, current.params);
   };
 
-  const save = async () => {
-    if (!current?.image || naming === null) return;
-    const name = naming.trim() || current.title;
-    setError("");
-    try {
-      const r = await saveHybrid({
-        mechanism: ID,
-        ids,
-        analysis,
-        versions,
-        chosenId: current.id,
-        name,
-      });
-      setNaming(null);
-      // The name they chose now shows as the hybrid's title.
-      setVersions((vs) => vs.map((x) => (x.id === current.id ? { ...x, title: name } : x)));
-      setSaved(r.saved);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const save = async (name: string, request: string) => {
+    if (!current?.image) return;
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids,
+      analysis,
+      versions,
+      chosenId: current.id,
+      name,
+      request,
+    });
   };
 
   const listFor = (key: string, p: Params): string[] | undefined => {
@@ -218,7 +189,6 @@ export default function Clash() {
     if (key === "feature") return analysis[other(base)].features;
     return undefined;
   };
-
 
 
   const changed = current ? !sameParams(current.params, draft) : false;
@@ -247,7 +217,7 @@ export default function Clash() {
 
   return (
     <div className={`cl${current ? " playing" : ""}`}>
-      <MethodMenu active={1} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={1} title={t.menuTitle} made={planning || versions.length > 0} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -357,35 +327,7 @@ export default function Clash() {
               <button className={`link cl-reset${changed ? "" : " off"}`} onClick={() => setDraft({ ...current.params })}>
                 Reset changes
               </button>
-              {naming === null ? (
-                <button
-                  className="ghost"
-                  disabled={!current.image}
-                  onClick={() => setNaming(current.title.replace(/ · v\d+$/, ""))}
-                >
-                  {t.saveButton}
-                </button>
-              ) : (
-                <form
-                  className="cl-name"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    save();
-                  }}
-                >
-                  <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                  <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                  <div className="row">
-                    <button className="primary" type="submit">
-                      {t.saveConfirmButton}
-                    </button>
-                    <button className="link" type="button" onClick={() => setNaming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-              {saved && naming === null && <small className="cl-saved">{t.savedText}</small>}
+              <Finish t={t} disabled={!current.image} save={save} />
             </div>
           </section>
         )}

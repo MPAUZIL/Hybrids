@@ -47,16 +47,38 @@ export interface Settings {
     noAnswerText: string;
   };
   phaseA: {
+    /** Step A1, screen 1, all in English. Only the English button is active for now: `soon` is shown under the other two. */
+    welcome: { greeting: string; question: string; english: string; hebrew: string; arabic: string; soon: string };
+    inviteText: string;
+    inviteQuestion: string;
+    inviteButton: string;
+    /** Step A1, screen 3. */
     consentText: string;
     acceptButton: string;
     declineButton: string;
-    declinedNotice: string;
-    nameQuestion: string;
-    identityQuestion: string;
+    /** Steps A2–A3: one form. */
+    detailsTitle: string;
+    firstNameLabel: string;
+    lastNameLabel: string;
+    identityLabel: string;
+    identityHint: string;
+    detailsButton: string;
+    /** Under a required field that was left empty. */
+    detailsMissing: string;
+    /** Step A4, screen 1. */
+    objectGuide: string;
+    /** Step A4, screen 1, while the shared theme is on: {theme}. */
+    objectThemeGuide: string;
+    objectGuideButton: string;
+    /** Step A4, screen 2. */
     objectIntro: string;
+    objectBackButton: string;
+    /** Above the gallery and the web search while the shared theme is on: {theme}. */
+    themeHint: string;
     uploadText: string;
     uploadRightsText: string;
     uploadRightsCheckbox: string;
+    uploadRightsLink: string;
     noPhotoButton: string;
     backToUploadButton: string;
     galleryText: string;
@@ -64,14 +86,15 @@ export interface Settings {
     searchPlaceholder: string;
     confirmText: string;
     confirmButton: string;
-    /** Step 10: asks for a short story; Claude suggests three opening words, one per lined row, that the participant continues. */
-    storyQuestion: string;
-    storyLoading: string;
-    storySendButton: string;
-    /** Shown while no line is continued yet; sending waits. */
-    storyEmpty: string;
-    /** Step 11. */
-    meaningQuestion: string;
+    /** Steps 10–11: one form with five questions about the object. */
+    answersText: string;
+    answersQuestions: { why: string; who: string; where: string; when: string; memory: string };
+    answersButton: string;
+    answersMissing: string;
+    /** Under a box that is close to the limit: {n} {max} */
+    answersCount: string;
+    /** {max} */
+    answersTooLong: string;
     /** Step 12a: while Gemini creates the studio picture. */
     renderingLoading: string;
     /** Step 12b: while Claude labels the features. */
@@ -95,8 +118,10 @@ export interface Settings {
     b1Confirm: string;
     yesButton: string;
     notYetButton: string;
-    /** Step B2: the four sentences written in the sand, one per line. */
+    /** Step B2: the four sentences shown over the sea film, one per line. */
     b2Sentences: string;
+    /** Step B2: how much darker the film is, in %; below 0 = brighter. */
+    b2Darkness: number;
     b4Title: string;
     b4Text: string;
     b4Why: string;
@@ -111,6 +136,19 @@ export interface Settings {
     b4Skipped: string;
     b4AnswerOrSkip: string;
     b4NoHybrid: string;
+    b3Title: string;
+    b3Text: string;
+    b3Preparing: string;
+    b3Bank: string;
+    b3BankEmpty: string;
+    b3BankText: string;
+    b3Choose: string;
+    b3Confirm: string;
+    b3Close: string;
+    b3Back: string;
+    b3LeaveQuestion: string;
+    b3Leave: string;
+    b3Stay: string;
     b4Reading: string;
     b4Writing: string;
     b4Updating: string;
@@ -151,13 +189,14 @@ export interface Settings {
     /** Placeholder: {n} */
     previousText: string;
   };
-  story: {
+  /** Step 12a: Gemini turns the participant's photo into a studio picture on black. */
+  /** Step B3: Claude names and describes an approved object. userTemplate placeholders: {nameA} {nameB} {method} */
+  naming: {
     model: string;
     effort: Effort;
-    /** Suggests the three opening words (step 10) from the photo, the object name and the participant's cultural identity. */
     system: string;
+    userTemplate: string;
   };
-  /** Step 12a: Gemini turns the participant's photo into a studio picture on black. */
   rendering: {
     model: string;
     /** Placeholder: {object_name} */
@@ -191,8 +230,10 @@ export interface Settings {
     saveButton: string;
     savedText: string;
     menuTitle: string;
-    comingSoon: string;
     nameLabel: string;
+    /** Under the name field. */
+    nameHint: string;
+    savingText: string;
     saveConfirmButton: string;
   };
   clash: {
@@ -331,6 +372,8 @@ export interface Settings {
     system: string;
     /** Placeholders: {nameA} {nameB} */
     userTemplate: string;
+    /** Added after an object with what its participant told about it (step A10). Placeholders: {name} {story} = the four questions and answers, or the story of an earlier project */
+    storyText: string;
     /**
      * Gemini: one version. Sent with image 1 = object A, image 2 = object B, then the inspiration
      * pictures (when on), then the current version. Placeholders: {neutral} {nameA}
@@ -605,19 +648,43 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     noAnswerText: "(no answer)",
   },
   phaseA: {
+    welcome: {
+      greeting: "Hello, and welcome!",
+      question: "Which language would you like to speak?",
+      english: "English",
+      hebrew: "Hebrew",
+      arabic: "Arabic",
+      soon: "Coming soon",
+    },
+    inviteText:
+      "We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life.",
+    inviteQuestion: "Are you ready to continue?",
+    inviteButton: "Yes",
     consentText:
-      "Hello, and welcome. We invite you into a conversation with someone from a different world, shaped by another nationality, religion, or culture. Through objects that carry your identities, you will begin to know one another. As you link these objects together, you will shape new artifacts and imagine how communities of the future might give them life. We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to suggest words to start your story, create a studio picture of your object and describe its features; your name is never sent to them. Shall we begin?",
+      "We ask for your permission to process and present your contributions, so others can be inspired by your stories and creations. Your answers and pictures are processed with AI services (Anthropic Claude and Google Gemini) to create a studio picture of your object and describe its features, and, later, to create hybrid objects and a storyboard with your partner; your name is never sent to them. Shall we begin?",
     acceptButton: "Yes, let's begin",
     declineButton: "No, thank you",
-    declinedNotice: "No problem. Nothing was saved. You can start again whenever you like.",
-    nameQuestion: "What is your first and last names?",
-    identityQuestion: "Please define your cultural identity (for example: nationality, place of birth, religion, other)?",
+    detailsTitle: "Tell us a little about yourself",
+    firstNameLabel: "First name",
+    lastNameLabel: "Last name (optional)",
+    identityLabel: "Cultural background",
+    identityHint: "For example: nationality, place of birth, religion, other",
+    detailsButton: "Continue",
+    detailsMissing: "Please fill in this field.",
+    objectGuide:
+      "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life.",
+    objectThemeGuide:
+      "Think of an object you care about that has to do with {theme}, and that carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Your partner will choose an object with the same theme.",
+    objectGuideButton: "Continue",
+    objectBackButton: "Back",
+    themeHint: "Look for an object that has to do with {theme}",
     objectIntro:
-      "Think of an object you care about because it carries an important part of your cultural identity. It might be used in a special ceremony, or simply be part of your everyday life. Please upload a photo of the object. If you don't have a photo, you may browse our object gallery, or search for one on the web.",
+      "Please upload a photo of the object. If you don't have a photo, you may browse our object gallery, or search for one on the web.",
     uploadText: "Upload your own picture file by dragging it, or copy and paste it, into the box.",
     uploadRightsText:
       "By uploading a photo, I confirm that I took it myself or otherwise have the right to share it (for example, it is in the public domain or under an open licence), and that it does not infringe anyone else's copyright or privacy. I allow the research team to store and use this photo for the purposes of this study, including processing it with AI services (such as Anthropic Claude and Google Gemini, for example to create a studio picture of the object and describe its features), and using it and the AI-generated pictures in research publications and presentations.",
-    uploadRightsCheckbox: "I confirm the statement above",
+    uploadRightsCheckbox: "I have the right to share this photo, and I agree to its use in this study, including AI processing and publications.",
+    uploadRightsLink: "Read the full statement",
     noPhotoButton: "I don't have a photo of my own",
     backToUploadButton: "Back to uploading my own photo",
     galleryText: "Choose an image from this gallery of objects that best reflects your cultural identity.",
@@ -625,12 +692,18 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     searchPlaceholder: "e.g. tea glass, prayer beads, drum…",
     confirmText: "Confirm your choice by naming your object.",
     confirmButton: "Confirm",
-    storyQuestion:
-      "Think of a time this object is used. Here are three beginnings to help you remember. Continue one or more of them with your own memory: who, where, when. You can also change the opening words.",
-    storyLoading: "Choosing a few words to help you begin…",
-    storySendButton: "Send my story",
-    storyEmpty: "Please continue at least one of the beginnings with your own memory.",
-    meaningQuestion: "Why is it meaningful to you?",
+    answersText: "Tell us about your object. Please answer briefly: a few words or a sentence or two are enough.",
+    answersQuestions: {
+      why: "Why is it being used?",
+      who: "Who uses it?",
+      where: "Where is it used?",
+      when: "When and how frequently is it used?",
+      memory: "What memory do you have that is connected to this object?",
+    },
+    answersButton: "Continue",
+    answersMissing: "Please fill in this field.",
+    answersCount: "{n} / {max} words",
+    answersTooLong: "Please shorten this answer to {max} words.",
     renderingLoading: "Creating a studio picture of your object…",
     featuresLoading: "Finding its colours, materials, textures and parts…",
     rerenderButton: "Create the picture again",
@@ -649,7 +722,7 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
     readyLabel: "Ready",
     b1Title: "Meet each other's objects",
     b1Text:
-      "Take turns presenting your object to your partner: what it is, how it is used, and why it matters to you. The pictures, labels and stories on the screen can help you.",
+      "Take turns presenting your object to your partner: what it is, how it is used, and why it matters to you. The pictures, labels and answers on the screen can help you.",
     moveButton: "Move to next stage",
     b1Confirm: "Have you both presented your objects?",
     yesButton: "Yes",
@@ -658,6 +731,7 @@ Return: a short evocative title; a concept of 3–5 sentences explaining how the
 As cultures meet and change, so do the objects we keep and the ways we use them.
 Now, imagine your two communities living together in the same shared space in the future.
 How might the two objects you brought from the present influence each other, and transform into the objects of that shared life?`,
+    b2Darkness: 0,
     b4Title: "The life of your object",
     b4Text: "Imagine your object in the shared future of your communities. Answer the four questions together.",
     b4Why: "Why is it being used?",
@@ -671,6 +745,20 @@ How might the two objects you brought from the present influence each other, and
     b4Unskip: "Answer it after all",
     b4Skipped: "Skipped",
     b4AnswerOrSkip: "Please answer or skip each question.",
+    b3Title: "Create your hybrid object",
+    b3Text:
+      "Here are seven ways to bring your two objects together. Choose a method and work with it side by side. When you have an object you both like, add it to your collection and come back here. You can try as many methods as you wish, and use a method more than once.",
+    b3Preparing: "Getting your two objects ready…",
+    b3Bank: "Your objects",
+    b3BankEmpty: "The objects you create will appear here.",
+    b3BankText: "Try another method, or choose the one object you want to take into your shared future.",
+    b3Choose: "Choose as our final object",
+    b3Confirm: "Is this the object you both want to continue with?",
+    b3Close: "Close",
+    b3Back: "All methods",
+    b3LeaveQuestion: "Leave this method? Your work here won’t be kept.",
+    b3Leave: "Leave",
+    b3Stay: "Stay",
     b4NoHybrid: "Your hybrid object isn’t here yet. Please ask the facilitator.",
     b4Reading: "Reading your answers…",
     b4Writing: "Writing your storyboard…",
@@ -750,24 +838,23 @@ The people: {characters}`,
     peopleText: "Photo {n} shows how the people of this storyboard look. Whoever of them is in this scene has the same face, hair and clothes, drawn in the same style. Do not copy their row or their poses: compose this scene anew from its description, and leave out everyone who is not in it. If the scene has no people, draw none.",
     previousText: "Photo {n} is the earlier version of this very picture. Keep its composition and details, and change only what the scene description above now says differently.",
   },
-  story: {
+  naming: {
     model: "claude-opus-5-5",
     effort: "low",
-    system: `You help a workshop participant begin a short story about an object that carries part of their cultural identity.
-You receive a photo of the object, its name, and the cultural identity the participant described.
-Do not write a story. Choose three short openings that invite the participant to write a sentence from their own memory of one moment when this object is used.
-Each opening is one word, two words, or three words in a row, and is the start of a sentence (for example "Every winter," or "My grandmother" or "The smell of"). Let each one point in a different direction: who, where, when.
-Make them fit the participant's cultural background and the object's real use in that culture, in plain everyday words. Do not invent names or details that the participant should tell. No underscores, dots or ellipses.
-Write in English, unless the cultural identity was written in another language; then write in that language.
-Return the three openings.`,
+    system: `Two workshop participants made one hybrid object from two objects that carry part of their cultural identities. You see its picture and the names of the two objects.
+Return:
+- name: a name for the hybrid object, two to four words, plain and warm. Not a mere joining of the two names.
+- description: one sentence that says what the object is, what of each source object can be seen in it, and what it could be used for, if that can be seen.
+Describe only what the picture shows. Do not add meanings, beliefs or traditions, and be respectful of both cultures. Write in English.`,
+    userTemplate: 'The two objects: "{nameA}" and "{nameB}". The design method: {method}.',
   },
   rendering: {
     model: "", // empty = the Image tab's model, else GEMINI_IMAGE_MODEL from .env.local, else gemini-2.5-flash-image
     prompt: `Task: Studio product/object reconstruction from the uploaded reference image.
 Subject: Isolate the single primary object shown in the reference image and reconstruct it as a crisp, high-resolution, museum-grade studio photograph.
-Background: Solid pure matte black (#000000), completely seamless, no floor grid, no horizon line, no props, no text, no watermarks.
+Background: A perfectly flat, uniform {background_colour} background filling the whole picture behind the object, completely seamless, no gradient, no floor, no horizon line, no props, no text, no watermarks.
 Framing & Angle: Center the object with generous, consistent padding on all sides. Normalize the viewpoint to a clean three-quarter hero angle (or level orthographic-like elevation if the object is flat), preserving true proportions and silhouette.
-Lighting: Controlled softbox studio lighting with subtle rim highlights to separate dark edges from the pure black background; minimal, soft contact shadow directly beneath the object.
+Lighting: Controlled, even softbox studio lighting that shows the material and keeps the edges of the object sharp. No shadow on the background, and no reflection of the background colour on the object.
 Fidelity vs. Enhancement: Preserve the exact identity, material class, color palette, markings, and functional parts of the object in the reference. Restore clarity by removing compression artifacts, motion blur, and background spill. Do NOT invent brand logos, readable serial text, or structural parts that contradict the reference.
 The participant calls the object: {object_name}`,
     aspectRatio: "1:1",
@@ -802,11 +889,12 @@ Product photo, even soft light, sharp edges.`,
     chooseText: "Four ways to join your objects. Choose the one you prefer.",
     chooseButton: "Choose this one",
     generateButton: "Generate with these settings",
-    saveButton: "Save this hybrid",
+    saveButton: "This is our object",
     savedText: "Saved. Choose another method from the menu, or keep playing.",
     menuTitle: "Methods",
-    comingSoon: "Coming soon",
-    nameLabel: "Name your hybrid",
+    nameLabel: "Name your object",
+    nameHint: "Leave it empty and it will get a name.",
+    savingText: "Saving your object…",
     saveConfirmButton: "Save",
   },
   clash: {
@@ -1016,6 +1104,9 @@ For each identity object return:
 
 Be respectful and precise about each culture; do not invent meanings an object does not have. The hybrid should open interpretation rather than illustrate: the meaning emerges from the new combination, not from copied symbols, patterns or materials.`,
     userTemplate: 'A is "{nameA}". B is "{nameB}". Find the features of both.',
+    storyText: `What the participant who brought the {name} told about it:
+{story}
+Let the meanings rest on these words too, not only on the picture. It is one person's account: do not present it as a fact about a whole culture, and leave names of people and private details out of everything you return.`,
     imagePrompt: `Create one photograph of a neutral ceramic object: {neutral}, into which symbolic and aesthetic features of two identity objects from different cultures are poured.
 
 The first image is the {nameA}. From it, the object takes:
@@ -1381,8 +1472,29 @@ Turn this collage into ONE single, new, physical object that could really be mad
   },
 };
 
+/** Saved texts that were defaults before the app worked this way: the new defaults replace them. */
+const OUTDATED: [group: string, key: string, old: string][] = [
+  ["rendering", "prompt", "Background: Solid pure matte black (#000000)"], // the studio picture is transparent now
+  ["phaseA", "consentText", "Hello, and welcome. We invite you"], // step A1 is three screens now
+  ["phaseA", "consentText", "to suggest words to start your story"], // Claude no longer suggests opening words
+  ["phaseB", "b1Text", "labels and stories on the screen"], // steps A10–A11 are five questions now
+  ["symbolicTransfer", "storyText", "rest on this story too"],
+  ["phaseA", "objectIntro", "Think of an object you care about"], // step A4 is two screens now
+  ["phaseA", "uploadRightsCheckbox", "I confirm the statement above"], // the statement is closed now, so the box says what it is
+  ["mechanisms", "saveButton", "Save this hybrid"],
+  ["mechanisms", "nameLabel", "Name your hybrid"],
+];
+function dropOutdated(saved: unknown) {
+  const s = saved as Record<string, Record<string, unknown> | undefined> | null;
+  for (const [group, key, old] of OUTDATED) {
+    const v = s?.[group]?.[key];
+    if (typeof v === "string" && v.includes(old)) delete s![group]![key];
+  }
+}
+
 /** Deep-merges saved values over defaults so new fields always have a value. */
 export function mergeSettings(saved: unknown): Settings {
+  dropOutdated(saved);
   const merge = (def: unknown, val: unknown): unknown => {
     if (Array.isArray(def)) return Array.isArray(val) && val.length === def.length ? val : def;
     if (def && typeof def === "object") {

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, fill, type Settings } from "@/lib/settings-defaults";
 import { ID, MAX_OWN, MAX_OWN_LENGTH, MAX_ROUNDS, SLIDER_STEPS, describeChange, type Design, type Dial } from "@/lib/mechanisms/side-by-side";
 import type { MechObject, Side, Version } from "@/lib/mechanisms/types";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 
 type Texts = Settings["mechanisms"];
 type OwnTexts = Omit<
@@ -66,6 +68,7 @@ function Spinner({ text }: { text?: string }) {
  * change it. A round or an own use is counted only when its object was made.
  */
 export default function SideBySide() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [m, setM] = useState<OwnTexts>(DEFAULT_SETTINGS.sideBySide);
   const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
@@ -75,15 +78,13 @@ export default function SideBySide() {
   const [desks, setDesks] = useState<Record<string, Desk>>({});
   const [use, setUse] = useState("");
   const [planning, setPlanning] = useState(false);
+  /** The name form is open. */
+  const [naming, setNaming] = useState(false);
   const [makingOwn, setMakingOwn] = useState(false);
   /** The object on the screen is being changed (a round) or drawn again; the controls wait. */
   const [working, setWorking] = useState<"" | "update" | "redraw">("");
   const updating = working !== "";
   const [error, setError] = useState("");
-  /** The name while the pair writes it (null = not approving). */
-  const [naming, setNaming] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   /** Objects whose controls were asked for, so they are asked for once. */
   const asked = useRef(new Set<string>());
 
@@ -95,7 +96,7 @@ export default function SideBySide() {
         if (j.sideBySide) setM(j.sideBySide);
       })
       .catch(() => {});
-    loadPair()
+    loadPair(session)
       .then(setObj)
       .catch((e) => setError(message(e)));
   }, []);
@@ -175,8 +176,7 @@ export default function SideBySide() {
 
   const open = (o: Made, left = roundsLeft) => {
     setCurrentId(o.id);
-    setNaming(null);
-    setSaved(false);
+    setNaming(false);
     if (left > 0) prepareDesk(o);
   };
 
@@ -189,7 +189,6 @@ export default function SideBySide() {
   const update = async () => {
     if (!current?.image || !changes.length || updating || roundsLeft < 1) return;
     setError("");
-    setSaved(false);
     setWorking("update");
     try {
       const { design } = await post<{ design: Design }>("update", { ids, design: current.design, image: current.image, changes });
@@ -209,7 +208,6 @@ export default function SideBySide() {
   const redraw = async () => {
     if (!current?.image || updating) return;
     setError("");
-    setSaved(false);
     setWorking("redraw");
     try {
       const from = made.find((o) => o.id === current.from);
@@ -221,48 +219,39 @@ export default function SideBySide() {
     setWorking("");
   };
 
-  const save = async () => {
-    if (!current?.image || naming === null || saving || !ids) return;
-    const name = naming.trim() || current.design.title;
-    setError("");
-    setSaving(true);
-    try {
-      await saveHybrid({
-        mechanism: ID,
-        ids,
-        name,
-        chosenId: current.id,
-        analysis: {
-          ownUses: own.map((o) => o.use),
-          rounds: rounds.map(({ n, from, changes: c }) => ({ round: n, from, changes: c })),
-          namedBy: naming.trim() ? "participants" : "Claude",
-        },
-        versions: made.map(
-          (o): Version => ({
-            id: o.id,
-            label: o.id,
-            title: o.design.title,
-            description: o.design.explanation,
-            idea: o.design.idea,
-            image: o.image,
-            params: {
-              origin: o.origin,
-              joint: o.design.joint,
-              added: o.design.added.join(", "),
-              ...(o.use && { use: o.use }),
-              ...(o.from && { from: o.from }),
-              ...(o.changes && { changes: o.changes.join(" ") }),
-              ...(o.redrawn && { redrawn: o.redrawn }),
-            },
-          }),
-        ),
-      });
-      setNaming(null);
-      setSaved(true);
-    } catch (e) {
-      setError(message(e));
-    }
-    setSaving(false);
+  const save = async (name: string, request: string) => {
+    if (!current?.image || !ids) return;
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids,
+      name,
+      request,
+      chosenId: current.id,
+      analysis: {
+        ownUses: own.map((o) => o.use),
+        rounds: rounds.map(({ n, from, changes: c }) => ({ round: n, from, changes: c })),
+        namedBy: name ? "participants" : "Claude",
+      },
+      versions: made.map(
+        (o): Version => ({
+          id: o.id,
+          label: o.id,
+          title: o.design.title,
+          description: o.design.explanation,
+          idea: o.design.idea,
+          image: o.image,
+          params: {
+            origin: o.origin,
+            joint: o.design.joint,
+            added: o.design.added.join(", "),
+            ...(o.use && { use: o.use }),
+            ...(o.from && { from: o.from }),
+            ...(o.changes && { changes: o.changes.join(" ") }),
+            ...(o.redrawn && { redrawn: o.redrawn }),
+          },
+        }),
+      ),
+    });
   };
 
   const words = (o: Made) => (
@@ -371,7 +360,7 @@ export default function SideBySide() {
 
   return (
     <div className="cl sbs">
-      <MethodMenu active={7} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={7} title={t.menuTitle} made={planning || made.length > 0} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -421,7 +410,7 @@ export default function SideBySide() {
                   </div>
                   <div className="sbs-words">
                     {words(current)}
-                    <button className="ghost sbs-redraw" disabled={updating || naming !== null} onClick={redraw}>
+                    <button className="ghost sbs-redraw" disabled={updating || naming} onClick={redraw}>
                       {m.redrawButton}
                     </button>
                   </div>
@@ -467,52 +456,34 @@ export default function SideBySide() {
             )}
 
             <div className="cl-buttons">
-              {naming === null ? (
-                <>
-                  <div className="sbs-round">
-                    {fill(m.roundText, { n: round, max: MAX_ROUNDS })}
-                    <span aria-hidden>
-                      {Array.from({ length: MAX_ROUNDS }, (_, i) => (
-                        <i key={i} className={i < rounds.length ? "done" : i === rounds.length ? "now" : ""} />
-                      ))}
-                    </span>
-                  </div>
-                  <button className="primary" disabled={!changes.length || updating || roundsLeft < 1} onClick={update}>
-                    {m.updateButton}
-                  </button>
-                  <button
-                    className={`link cl-reset${changes.length && !updating && roundsLeft > 0 ? "" : " off"}`}
-                    onClick={() => desk?.dials && setDesks((x) => ({ ...x, [current.id]: { ...desk, values: desk.dials!.map((d) => d.value) } }))}
-                  >
-                    Reset changes
-                  </button>
-                  {roundsLeft > 0 && !saved && <small className="sbs-finish">{m.approveHint}</small>}
-                  <button className="ghost" disabled={updating} onClick={() => { setSaved(false); setNaming(""); }}>
-                    {m.approveButton}
-                  </button>
-                  {saved && <small className="cl-saved">{t.savedText}</small>}
-                </>
-              ) : (
-                <form
-                  className="cl-name"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    save();
-                  }}
+              <Finish
+                key={current.id}
+                t={t}
+                disabled={updating}
+                save={save}
+                button={m.approveButton}
+                hint={fill(m.nameHint, { name: current.design.title })}
+                onOpen={setNaming}
+              >
+                <div className="sbs-round">
+                  {fill(m.roundText, { n: round, max: MAX_ROUNDS })}
+                  <span aria-hidden>
+                    {Array.from({ length: MAX_ROUNDS }, (_, i) => (
+                      <i key={i} className={i < rounds.length ? "done" : i === rounds.length ? "now" : ""} />
+                    ))}
+                  </span>
+                </div>
+                <button className="primary" disabled={!changes.length || updating || roundsLeft < 1} onClick={update}>
+                  {m.updateButton}
+                </button>
+                <button
+                  className={`link cl-reset${changes.length && !updating && roundsLeft > 0 ? "" : " off"}`}
+                  onClick={() => desk?.dials && setDesks((x) => ({ ...x, [current.id]: { ...desk, values: desk.dials!.map((d) => d.value) } }))}
                 >
-                  <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                  <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                  <small>{fill(m.nameHint, { name: current.design.title })}</small>
-                  <div className="row">
-                    <button className="primary" type="submit" disabled={saving}>
-                      {t.saveConfirmButton}
-                    </button>
-                    <button className="link" type="button" onClick={() => setNaming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
+                  Reset changes
+                </button>
+                {roundsLeft > 0 && <small className="sbs-finish">{m.approveHint}</small>}
+              </Finish>
             </div>
           </section>
         )}

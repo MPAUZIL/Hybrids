@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { storage } from "@/lib/storage";
 import { errorResponse } from "../../http";
-import { EXT } from "../files";
+import { EXT } from "@/lib/mechanisms/uploads";
 
 export const runtime = "nodejs";
 

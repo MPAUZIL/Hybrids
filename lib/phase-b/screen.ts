@@ -1,12 +1,13 @@
 /** Phase B shared screen: which project it shows, the little it may show about each participant, and the Phase B steps. */
 import { labelsReady } from "../phase-a/annotate";
 import { listProjectNumbers, readProject, updateProject } from "../phase-a/store";
-import { PHASE_B_STEPS, STAGE_STEP, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
+import { PHASE_B_STEPS, STAGE_STEP, sharedAnswers, shownName, type Participant, type PhaseBStep, type PhysicalFeatures, type Project } from "../phase-a/types";
 import type { Settings } from "../settings-defaults";
 import { loadSettings } from "../settings-store";
 import { storage } from "../storage";
+import { b3View } from "./mechanisms";
 import { b4View, isWorking } from "./storyboard";
-import type { B4View } from "./types";
+import type { B3View, B4View } from "./types";
 
 const KEY = "data/shared-screen.json";
 
@@ -29,7 +30,8 @@ export interface ScreenParticipant {
   step: number;
   done: boolean;
   object: { name: string; imageUrl: string } | null;
-  story: string;
+  /** The four answers of step A10 (never the memory), or the story of an earlier project with an empty question. */
+  told: { q: string; a: string }[];
   labelled: { url: string; w: number; h: number; bg?: string; features: PhysicalFeatures } | null;
 }
 
@@ -41,40 +43,43 @@ export interface ScreenState {
    */
   mode: "idle" | "phaseA" | PhaseBStep | "after";
   participants: ScreenParticipant[];
+  /** Only in step B3. */
+  b3?: B3View;
   /** Only in step B4. */
   b4?: B4View;
   t: Settings["phaseB"];
 }
 
-/** Only what may be shown on the big screen: name, object, story and the labelled picture — never identity or the A11 answer. */
-function forScreen(p: Participant): ScreenParticipant {
+/** Only what may be shown on the big screen: first name, object, four answers and the labelled picture — never identity or the memory (A11). */
+function forScreen(p: Participant, questions: Settings["phaseA"]["answersQuestions"]): ScreenParticipant {
   const o = p.object;
   const step = p.stage === "done" ? 14 : parseInt(STAGE_STEP[p.stage].slice(1), 10) || 1;
   const picked = !!o.name && step >= 10;
   const r = o.rendering;
   return {
     id: p.participantId as 1 | 2,
-    name: step >= 3 ? p.firstAndLastName.trim() : "",
+    name: step >= 4 ? shownName(p) : "",
     step,
     done: p.phaseACompleted,
     object: picked ? { name: o.name, imageUrl: o.imageUrlOrData } : null,
-    story: step >= 11 ? o.story?.text || "" : "",
+    told: sharedAnswers(o, questions),
     labelled: r && labelsReady(o.physicalFeatures) ? { url: r.url, w: r.w, h: r.h, bg: r.bg, features: o.physicalFeatures } : null,
   };
 }
 
-/** The first Phase B step not completed yet, or "after" when all are done. */
-const currentStep = (project: Project): PhaseBStep | "after" =>
-  PHASE_B_STEPS.find((s) => !project.phaseB?.steps[s]?.completedAt) ?? "after";
+/** The first Phase B step not completed yet, or "after" when all are done. Projects that got their hybrid object before B3 was connected are past it. */
+export const currentStep = (project: Project): PhaseBStep | "after" =>
+  PHASE_B_STEPS.find((s) => !project.phaseB?.steps[s]?.completedAt && !(s === "B3" && project.phaseB?.hybrid)) ?? "after";
 
 export async function screenState(): Promise<ScreenState> {
-  const { phaseB: t } = await loadSettings();
+  const settings = await loadSettings();
+  const t = settings.phaseB;
   const n = await getActiveProject();
   if (n === null) return { project: null, mode: "idle", participants: [], t };
   // Asked before the project is read: a job that ends in between then shows as running for a moment, not as failed.
   let working = await isWorking(n);
   let project = await readProject(n);
-  const participants = project.participants.map(forScreen);
+  const participants = project.participants.map((p) => forScreen(p, settings.phaseA.answersQuestions));
   if (!participants.every((p) => p.done)) return { project: n, mode: "phaseA", participants, t };
 
   // Both finished A13: Phase B is on. Record when the current step started (once).
@@ -86,13 +91,14 @@ export async function screenState(): Promise<ScreenState> {
     });
   }
   if (step === "B4" && !working) working = await isWorking(n); // it may have started in between
-  return { project: n, mode: step, participants, t, ...(step === "B4" && { b4: b4View(n, project, working) }) };
+  return { project: n, mode: step, participants, t, ...(step === "B3" && { b3: b3View(n, project, settings) }), ...(step === "B4" && { b4: b4View(n, project, working) }) };
 }
 
 export class ScreenError extends Error {}
 
-/** The pair confirmed the end of step B1 or B2 on the shared screen (B4 ends when the storyboard is approved). */
+/** The pair confirmed the end of step B1 or B2 on the shared screen (B3 ends when the final object is chosen, B4 when the storyboard is approved). */
 export async function completeStep(n: number, step: PhaseBStep) {
+  if (step === "B3") throw new ScreenError("Choose your final object to finish this step.");
   if (step === "B4") throw new ScreenError("Approve the storyboard to finish this step.");
   await updateProject(n, (pr) => {
     if (!pr.participants.every((p) => p.phaseACompleted)) throw new ScreenError("Phase B hasn't started yet.");

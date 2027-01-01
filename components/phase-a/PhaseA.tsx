@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DEFAULT_SETTINGS, fill, type Settings } from "@/lib/settings-defaults";
 import { buildAnnotationSvg, labelsReady, pictureFrame } from "@/lib/phase-a/annotate";
 import { MAX_LABELS, type LabelEdit } from "@/lib/phase-a/labels";
-import { FEATURE_CATEGORIES, type FeatureCategory } from "@/lib/phase-a/types";
+import { ANSWER_COUNT_FROM, ANSWER_KEYS, ANSWER_MAX_WORDS, countWords, FEATURE_CATEGORIES, type AnswerKey, type FeatureCategory, type ObjectAnswers } from "@/lib/phase-a/types";
 import type { SessionView } from "@/lib/phase-a/types";
 import { projectTopic } from "@/lib/storage/topics";
 import { useLive } from "../useLive";
 import { call } from "./api";
-import { ChatInput, ChatLog } from "./Chat";
+import GardenWall, { playGarden } from "./GardenWall";
 import ObjectPicker from "./ObjectPicker";
 
 type T = Settings["phaseA"];
@@ -20,7 +20,6 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
   const [view, setView] = useState<SessionView | null>(null);
   const [error, setError] = useState("");
   const [fatal, setFatal] = useState("");
-  const [declined, setDeclined] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -64,7 +63,6 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
   }
 
   const me = view.participant;
-  const chat = me.chat;
 
   return (
     <div className="pa" data-stage={me.stage}>
@@ -77,31 +75,10 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
         </small>
       </header>
 
-      {me.stage === "consent" && (
-        <main className="pa-consent">
-          {declined && <div className="notice">{t.declinedNotice}</div>}
-          <p>{t.consentText}</p>
-          <div className="row">
-            <button className="primary" onClick={() => act({ action: "consent" }).then(() => setDeclined(false))}>
-              {t.acceptButton}
-            </button>
-            <button
-              className="ghost"
-              onClick={async () => {
-                if (await act({ action: "decline" })) setDeclined(true);
-              }}
-            >
-              {t.declineButton}
-            </button>
-          </div>
-        </main>
-      )}
+      {me.stage === "consent" && <WelcomeStage t={t} act={act} />}
 
       {(me.stage === "name" || me.stage === "identity") && (
-        <main className="pa-chatpage">
-          <ChatLog messages={chat} />
-          <ChatInput key={me.stage} onSend={(text) => act({ action: "answer", text })} />
-        </main>
+        <DetailsStage t={t} view={view} project={project} p={p} act={act} />
       )}
 
       {me.stage === "object" && (
@@ -110,14 +87,8 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
         </main>
       )}
 
-      {me.stage === "story" && <StoryStage t={t} view={view} project={project} p={p} onView={setView} act={act} />}
-
-      {me.stage === "analysis" && (
-        <main className="pa-chatpage">
-          <ObjectCard view={view} />
-          <ChatLog messages={chat.filter((m) => m.stage === "analysis")} />
-          <ChatInput onSend={(text) => act({ action: "answer", text })} />
-        </main>
+      {(me.stage === "story" || me.stage === "analysis") && (
+        <AnswersStage t={t} view={view} project={project} p={p} act={act} />
       )}
 
       {me.stage === "features" && <FeaturesStage t={t} view={view} project={project} p={p} onView={setView} />}
@@ -126,6 +97,183 @@ export default function PhaseA({ project, p }: { project: number; p: 1 | 2 }) {
 
       {error && <div className="error pa-error">{error}</div>}
     </div>
+  );
+}
+
+const LANGUAGES = ["english", "hebrew", "arabic"] as const;
+
+/** Step A1: greeting and language, invitation, consent. Nothing is saved before the consent, so a reload starts at the greeting. */
+function WelcomeStage({ t, act }: { t: T; act: (body: Record<string, unknown>) => Promise<boolean> }) {
+  const [screen, setScreen] = useState<1 | 2 | 3>(1);
+  const shownAt = useRef(0);
+  const endSound = useRef<(() => void) | null>(null);
+  useEffect(() => () => endSound.current?.(), []);
+  const go = (s: 1 | 2 | 3) => {
+    shownAt.current = Date.now();
+    endSound.current?.();
+    endSound.current = s === 2 ? playGarden() : null;
+    setScreen(s);
+    window.scrollTo(0, 0);
+  };
+  /** A double tap on the button of screen 2 must not answer the consent on screen 3. */
+  const answer = (action: "consent" | "decline") => async () => {
+    if (Date.now() - shownAt.current < 600) return;
+    if ((await act({ action })) && action === "decline") go(1);
+  };
+
+  if (screen !== 3) {
+    return (
+      <>
+        <GardenWall show={screen === 2} />
+        {screen === 1 ? (
+          <main key="welcome" className="pa-consent pa-welcome">
+            <h2>{t.welcome.greeting}</h2>
+            <p>{t.welcome.question}</p>
+            <div className="row">
+              {LANGUAGES.map((l) => (
+                <button key={l} className={l === "english" ? "primary" : "ghost"} disabled={l !== "english"} onClick={() => go(2)}>
+                  {t.welcome[l]}
+                  {l !== "english" && <small>{t.welcome.soon}</small>}
+                </button>
+              ))}
+            </div>
+          </main>
+        ) : (
+          <main key="invite" className="pa-invite">
+            <p dir="auto">{t.inviteText}</p>
+            <p dir="auto">{t.inviteQuestion}</p>
+            <button onClick={() => go(3)}>{t.inviteButton}</button>
+          </main>
+        )}
+      </>
+    );
+  }
+  return (
+    <main className="pa-consent">
+      <p>{t.consentText}</p>
+      <div className="row">
+        <button className="primary" onClick={answer("consent")}>{t.acceptButton}</button>
+        <button className="ghost" onClick={answer("decline")}>{t.declineButton}</button>
+      </div>
+    </main>
+  );
+}
+
+/** The text boxes of a form grow with their text; it also wraps differently once the font has loaded or the phone is turned. */
+function useGrowingBoxes(form: RefObject<HTMLFormElement | null>, text: string) {
+  useEffect(() => {
+    const fit = () =>
+      form.current?.querySelectorAll("textarea").forEach((el) => {
+        el.style.height = "auto";
+        el.style.height = `${el.scrollHeight + 2}px`; // + the border
+      });
+    fit();
+    document.fonts?.ready.then(fit);
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [form, text]);
+}
+
+/** Steps A2–A3: name and cultural background in one form. What was typed stays on the phone until it is sent. */
+function DetailsStage({
+  t,
+  view,
+  project,
+  p,
+  act,
+}: {
+  t: T;
+  view: SessionView;
+  project: number;
+  p: 1 | 2;
+  act: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const keep = `pa-details-${project}-${p}`; // survives a reload of the page
+  const me = view.participant;
+  const [v, setV] = useState(() => {
+    // firstAndLastName: someone who had already answered the earlier name question.
+    const start = { firstName: me.firstAndLastName ?? "", lastName: "", culturalIdentity: "" };
+    try {
+      return { ...start, ...(JSON.parse(localStorage.getItem(keep) || "null") as Partial<typeof start> | null) };
+    } catch {
+      return start;
+    }
+  });
+  const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false); // a double tap sends once
+  const form = useRef<HTMLFormElement>(null);
+
+  useGrowingBoxes(form, v.culturalIdentity);
+
+  const change = (key: keyof typeof v) => (e: { target: { value: string } }) => {
+    const next = { ...v, [key]: e.target.value };
+    setV(next);
+    try {
+      localStorage.setItem(keep, JSON.stringify(next));
+    } catch {}
+  };
+  const missing = (key: keyof typeof v) => tried && key !== "lastName" && !v[key].trim();
+  const send = async () => {
+    if (busy.current) return;
+    const empty = (["firstName", "culturalIdentity"] as const).find((k) => !v[k].trim());
+    if (empty) {
+      setTried(true);
+      form.current?.querySelector<HTMLElement>(`[name=${empty}]`)?.focus();
+      return;
+    }
+    busy.current = true;
+    setSending(true);
+    if (await act({ action: "details", ...v })) {
+      try {
+        localStorage.removeItem(keep);
+      } catch {}
+    }
+    busy.current = false;
+    setSending(false);
+  };
+  const attrs = (key: keyof typeof v, about?: string) => ({
+    id: `pa-${key}`,
+    name: key,
+    dir: "auto" as const,
+    value: v[key],
+    onChange: change(key),
+    disabled: sending,
+    "aria-invalid": missing(key) || undefined,
+    "aria-describedby": [about, missing(key) && `pa-${key}-missing`].filter(Boolean).join(" ") || undefined,
+  });
+  const note = (key: keyof typeof v) => missing(key) && <small id={`pa-${key}-missing`} className="pa-missing">{t.detailsMissing}</small>;
+
+  return (
+    <main>
+      <form
+        ref={form}
+        className="pa-details"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <h2>{t.detailsTitle}</h2>
+        <div>
+          <label htmlFor="pa-firstName">{t.firstNameLabel}</label>
+          <input {...attrs("firstName")} required maxLength={100} autoComplete="given-name" />
+          {note("firstName")}
+        </div>
+        <div>
+          <label htmlFor="pa-lastName">{t.lastNameLabel}</label>
+          <input {...attrs("lastName")} maxLength={100} autoComplete="family-name" />
+        </div>
+        <div>
+          <label htmlFor="pa-culturalIdentity">{t.identityLabel}</label>
+          <small id="pa-identity-hint">{t.identityHint}</small>
+          <textarea {...attrs("culturalIdentity", "pa-identity-hint")} required rows={3} maxLength={2000} />
+          {note("culturalIdentity")}
+        </div>
+        <button className="primary" type="submit" disabled={sending}>{t.detailsButton}</button>
+      </form>
+    </main>
   );
 }
 
@@ -140,148 +288,103 @@ function ObjectCard({ view }: { view: SessionView }) {
   );
 }
 
-/** One lined writing row that grows with its text. The lines are drawn by CSS, so there is nothing to delete. */
-function StoryRow({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // Always one empty line below the text, and at least two lines.
-    const lh = parseFloat(getComputedStyle(el).lineHeight) || 36;
-    el.style.height = "0px";
-    el.style.height = `${Math.max(lh * 2, el.scrollHeight + lh)}px`;
-  }, [value]);
-  return (
-    <textarea
-      ref={ref}
-      className="pa-story-row"
-      dir="auto"
-      rows={1}
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
-}
-
-/** Step 10: three lined rows, each starting with opening words Claude suggested; the participant continues one or more. */
-function StoryStage({
+/** Steps A10–A11: five short questions about the object in one form. What was typed stays on the phone until it is sent. */
+function AnswersStage({
   t,
   view,
   project,
   p,
-  onView,
   act,
 }: {
   t: T;
   view: SessionView;
   project: number;
   p: 1 | 2;
-  onView: (v: SessionView) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
 }) {
-  const openings = view.participant.object.story?.openings ?? [];
-  const keep = `pa-story-${project}-${p}`; // survives a reload of the page
-  const [lines, setLines] = useState<string[]>([]);
-  const [loading, setLoading] = useState(!openings.length);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const started = useRef(false);
-
-  const start = useCallback(
-    (o: string[]) => {
-      let saved: string[] | null = null;
-      try {
-        saved = JSON.parse(localStorage.getItem(keep) || "null");
-      } catch {}
-      setLines(Array.isArray(saved) && saved.length === o.length ? saved : o.map((w) => `${w} `));
-    },
-    [keep],
-  );
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const keep = `pa-answers-${project}-${p}`; // survives a reload of the page
+  const [v, setV] = useState<ObjectAnswers>(() => {
+    const start = { why: "", who: "", where: "", when: "", memory: "" };
     try {
-      const v = await call<SessionView>("/api/phase-a/story", { project, p });
-      onView(v);
-      start(v.participant.object.story?.openings ?? []);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
+      return { ...start, ...(JSON.parse(localStorage.getItem(keep) || "null") as Partial<ObjectAnswers> | null) };
+    } catch {
+      return start;
     }
-  }, [project, p, onView, start]);
+  });
+  const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false); // a double tap sends once
+  const form = useRef<HTMLFormElement>(null);
+  useGrowingBoxes(form, JSON.stringify(v));
 
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    if (openings.length) start(openings);
-    else load();
-  }, [openings, load, start]);
-
-  const edit = (i: number, v: string) =>
-    setLines((ls) => {
-      const next = ls.map((l, j) => (j === i ? v : l));
-      try {
-        localStorage.setItem(keep, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-
-  const norm = (x: string) => x.replace(/\s+/g, " ").trim().toLowerCase();
-  const continued = lines.filter((l, i) => /[\p{L}\p{N}]/u.test(l) && norm(l) !== norm(openings[i] || "")).length;
-
+  const change = (key: AnswerKey, text: string) => {
+    const next = { ...v, [key]: text };
+    setV(next);
+    try {
+      localStorage.setItem(keep, JSON.stringify(next));
+    } catch {}
+  };
   const send = async () => {
+    if (busy.current) return;
+    const wrong = ANSWER_KEYS.find((k) => !countWords(v[k]) || countWords(v[k]) > ANSWER_MAX_WORDS);
+    if (wrong) {
+      setTried(true);
+      form.current?.querySelector<HTMLElement>(`[name=${wrong}]`)?.focus();
+      return;
+    }
+    busy.current = true;
     setSending(true);
-    const ok = await act({ action: "story", lines });
-    if (ok) {
+    if (await act({ action: "answers", answers: v })) {
       try {
         localStorage.removeItem(keep);
       } catch {}
     }
+    busy.current = false;
     setSending(false);
   };
 
   return (
-    <main className="pa-chatpage pa-story">
+    <main className="pa-answers">
       <ObjectCard view={view} />
-      <p className="pa-story-q">{t.storyQuestion}</p>
-      {loading ? (
-        <div className="loading">
-          <div className="spinner" />
-          <div>{t.storyLoading}</div>
-        </div>
-      ) : (
-        lines.length > 0 && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              send();
-            }}
-          >
-            <div className="pa-story-sheet">
-              {lines.map((l, i) => (
-                <StoryRow key={i} value={l} onChange={(v) => edit(i, v)} label={`Line ${i + 1}`} />
-              ))}
+      <form
+        ref={form}
+        className="pa-details"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <p>{t.answersText}</p>
+        {ANSWER_KEYS.map((k) => {
+          const n = countWords(v[k]);
+          const long = n > ANSWER_MAX_WORDS;
+          const problem = long ? fill(t.answersTooLong, { max: ANSWER_MAX_WORDS }) : tried && !n ? t.answersMissing : "";
+          return (
+            <div key={k}>
+              <label htmlFor={`pa-${k}`}>{t.answersQuestions[k]}</label>
+              <textarea
+                id={`pa-${k}`}
+                name={k}
+                dir="auto"
+                rows={2}
+                maxLength={2000}
+                required
+                value={v[k]}
+                disabled={sending}
+                onChange={(e) => change(k, e.target.value)}
+                aria-invalid={!!problem || undefined}
+                aria-describedby={`pa-${k}-note`}
+              />
+              <div id={`pa-${k}-note`}>
+                {n >= ANSWER_COUNT_FROM && <small className={`pa-count ${long ? "pa-missing" : ""}`}>{fill(t.answersCount, { n, max: ANSWER_MAX_WORDS })}</small>}
+                {problem && <small className="pa-missing">{problem}</small>}
+              </div>
             </div>
-            <div className="pa-story-foot">
-              <small>{continued ? "" : t.storyEmpty}</small>
-              <button className="primary" type="submit" disabled={!continued || sending}>
-                {sending ? "…" : t.storySendButton}
-              </button>
-            </div>
-          </form>
-        )
-      )}
-      {error && (
-        <div className="error">
-          {error}
-          <button className="ghost" style={{ marginLeft: 12 }} onClick={load}>
-            Try again
-          </button>
-        </div>
-      )}
+          );
+        })}
+        <button className="primary" type="submit" disabled={sending}>{t.answersButton}</button>
+      </form>
     </main>
   );
 }

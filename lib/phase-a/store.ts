@@ -4,7 +4,7 @@ import { storage } from "../storage";
 import { emptyParticipant, type Participant, type Project } from "./types";
 
 const projectKey = (n: number) => `data/project_${n}/project.json`;
-const imageKey = (n: number, fileName: string) => {
+export const imageKey = (n: number, fileName: string) => {
   if (!fileName || /[/\\]/.test(fileName) || fileName.startsWith(".")) throw new NotFoundError("Bad file name.");
   return `data/project_${n}/images/${fileName}`;
 };

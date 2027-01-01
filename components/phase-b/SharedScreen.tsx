@@ -5,7 +5,9 @@ import { buildAnnotationSvg } from "@/lib/phase-a/annotate";
 import type { ScreenParticipant, ScreenState } from "@/lib/phase-b/screen";
 import { projectTopic, SCREEN_TOPIC, SETTINGS_TOPIC } from "@/lib/storage/topics";
 import { useLive } from "../useLive";
-import BeachFilm from "./BeachFilm";
+import Header from "./Header";
+import Mechanisms from "./Mechanisms";
+import SeaFilm from "./SeaFilm";
 import Storyboard from "./Storyboard";
 
 const TOTAL_STEPS = 14;
@@ -65,14 +67,11 @@ export default function SharedScreen() {
   };
 
   const t = state?.t;
+  // The mechanisms take the whole screen.
+  if (state?.mode === "B3" && state.b3) return <Mechanisms key={state.project} project={state.project!} b3={state.b3} t={state.t} onState={show} reload={load} />;
   return (
     <main className="pb-screen">
-      <header className="pb-head">
-        <h1>
-          Mediating <span>Hybrids</span>
-        </h1>
-        {state?.project ? <small>Project {state.project}</small> : null}
-      </header>
+      <Header project={state?.project} />
       {!state || !t || state.mode === "idle" ? (
         <section className="pb-idle">
           <h2>{t?.idleTitle ?? "Welcome"}</h2>
@@ -115,7 +114,7 @@ export default function SharedScreen() {
           </div>
         </section>
       ) : state.mode === "B2" ? (
-        <BeachFilm key={state.project} t={t} busy={busy} error={error} onDone={moveOn} />
+        <SeaFilm key={state.project} t={t} busy={busy} error={error} onDone={moveOn} />
       ) : state.mode === "B4" && state.b4 ? (
         <Storyboard key={state.project} project={state.project!} b4={state.b4} t={t} onState={show} reload={load} />
       ) : (
@@ -128,7 +127,7 @@ export default function SharedScreen() {
   );
 }
 
-/** One participant's window: name, progress, object, story and the labelled studio picture as they arrive. */
+/** One participant's window: name, progress, object, answers and the labelled studio picture as they arrive. */
 function Window({ p, t }: { p: ScreenParticipant; t: ScreenState["t"] }) {
   const svg = useMemo(
     () => (p.labelled ? buildAnnotationSvg(p.labelled.features, { href: p.labelled.url, width: p.labelled.w, height: p.labelled.h, background: p.labelled.bg }) : ""),
@@ -156,12 +155,15 @@ function Window({ p, t }: { p: ScreenParticipant; t: ScreenState["t"] }) {
           <h4>{p.object.name}</h4>
         </div>
       )}
-      {p.story && (
-        <blockquote className="pb-story" dir="auto">
-          {p.story.split("\n").map((l, i) => (
-            <p key={i}>{l}</p>
+      {p.told.length > 0 && (
+        <dl className={`pb-told ${p.told.length > 1 ? "" : "one"}`}>
+          {p.told.map(({ q, a }, i) => (
+            <div key={i}>
+              {q && <dt>{q}</dt>}
+              <dd dir="auto">{a}</dd>
+            </div>
           ))}
-        </blockquote>
+        </dl>
       )}
       {!p.object && !p.done && <p className="pb-wait">{t.workingText}</p>}
     </article>

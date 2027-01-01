@@ -4,9 +4,9 @@ import JSZip from "jszip";
 import sharp from "sharp";
 import { buildAnnotationSvg } from "./annotate";
 import { loadSettings } from "../settings-store";
-import { addStoryboard } from "../phase-b/export";
+import { addProducts, addStoryboard } from "../phase-b/export";
 import { readImage, readProject } from "./store";
-import { ANALYSIS_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
+import { ANALYSIS_KEYS, ANSWER_KEYS, FEATURE_CATEGORIES, LEGACY_QUESTIONS, LEGACY_STORY_QUESTION, PHASE_B_STEPS, STAGE_STEP, type Participant } from "./types";
 
 async function toBuffer(wb: ExcelJS.Workbook) {
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -29,8 +29,11 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
   const ps = pwb.addWorksheet("Participants");
   ps.columns = [
     { header: "Participant ID", key: "id", width: 14 },
-    { header: "First and last name", key: "name", width: 26 },
-    { header: "Cultural identity", key: "identity", width: 40 },
+    { header: "First name", key: "first", width: 18 },
+    { header: "Last name", key: "last", width: 20 },
+    { header: "Full name (earlier projects)", key: "name", width: 28 },
+    { header: "Cultural background", key: "identity", width: 40 },
+    { header: "Shared theme", key: "theme", width: 26 },
     { header: "Consent given", key: "consent", width: 14 },
     { header: "Object name", key: "object", width: 24 },
     { header: "Image source", key: "source", width: 14 },
@@ -49,8 +52,11 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     const c = p.object.imageCredit;
     ps.addRow({
       id: `participant_${p.participantId}`,
-      name: p.firstAndLastName,
+      first: p.firstName ?? "",
+      last: p.lastName ?? "",
+      name: p.firstAndLastName ?? "",
       identity: p.culturalIdentity,
+      theme: p.object.sharedTheme ?? "",
       consent: p.consentGiven ? "yes" : "no",
       object: p.object.name,
       source: p.object.imageSource,
@@ -88,22 +94,19 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
       { header: "Question", key: "q", width: 50 },
       { header: "Answer", key: "a", width: 70 },
     ];
-    const story = p.object.story;
-    if (story?.openings?.length || story?.draft || story?.text) {
-      if (story.openings?.length) as.addRow({ step: "A10", field: "storyOpenings", q: "Opening words suggested by Claude", a: story.openings.join(" / ") });
-      if (story.draft) as.addRow({ step: "A10", field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story.draft });
-      as.addRow({ step: "A10", field: "story", q: phaseA.storyQuestion, a: story.text });
+    const { answers, story, analysis } = p.object;
+    const told = !!(story?.openings?.length || story?.draft || story?.text);
+    const old = ANALYSIS_KEYS.filter((k) => analysis?.[k]?.trim());
+    if (answers || (!told && !old.length)) {
+      for (const k of ANSWER_KEYS) as.addRow({ step: k === "memory" ? "A11" : "A10", field: k, q: phaseA.answersQuestions[k], a: answers?.[k] ?? "" });
     }
-    // Old projects have all six answers; new ones only step A11 (personalMeaning).
-    ANALYSIS_KEYS.forEach((k, i) => {
-      const a = p.object.analysis[k];
-      if (k === "personalMeaning" || a?.trim()) {
-        const q = k === "personalMeaning" && story ? phaseA.meaningQuestion : LEGACY_QUESTIONS[k];
-        // New numbering: the story is step A10 and this question A11; older projects keep their old step numbers.
-        const step = k === "personalMeaning" && story ? "A11" : 10 + i;
-        as.addRow({ step, field: k, q, a });
-      }
-    });
+    // Earlier projects: the short story and the question after it, or all six questions with their old step numbers.
+    if (told) {
+      if (story!.openings?.length) as.addRow({ step: "A10", field: "storyOpenings", q: "Opening words suggested by Claude", a: story!.openings.join(" / ") });
+      if (story!.draft) as.addRow({ step: "A10", field: "storyDraft", q: "Story drafted by Claude (earlier version of this step)", a: story!.draft });
+      as.addRow({ step: "A10", field: "story", q: LEGACY_STORY_QUESTION, a: story!.text });
+    }
+    for (const k of old) as.addRow({ step: told && k === "personalMeaning" ? "A11" : 10 + ANALYSIS_KEYS.indexOf(k), field: k, q: LEGACY_QUESTIONS[k], a: analysis![k] });
     as.getColumn("a").alignment = { wrapText: true, vertical: "top" };
     as.getColumn("q").alignment = { wrapText: true, vertical: "top" };
     styleHeader(as);
@@ -114,11 +117,12 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
     if (rendering) {
       try {
         const pic = await readImage(n, rendering.file);
-        const picName = `studio_picture_${id}.jpg`;
+        const png = rendering.file.endsWith(".png");
+        const picName = `studio_picture_${id}.${png ? "png" : "jpg"}`;
         folder.file(picName, pic);
         const f = p.object.physicalFeatures;
         folder.file(`labelled_picture_${id}.svg`, buildAnnotationSvg(f, { href: picName, width: rendering.w, height: rendering.h, background: rendering.bg }));
-        const inline = buildAnnotationSvg(f, { href: `data:image/jpeg;base64,${pic.toString("base64")}`, width: rendering.w, height: rendering.h, background: rendering.bg });
+        const inline = buildAnnotationSvg(f, { href: `data:image/${png ? "png" : "jpeg"};base64,${pic.toString("base64")}`, width: rendering.w, height: rendering.h, background: rendering.bg });
         folder.file(`labelled_picture_${id}.png`, await sharp(Buffer.from(inline)).png().toBuffer());
       } catch (e) {
         console.warn(`[phase-a] export: labelled picture for p${id} failed:`, e);
@@ -184,6 +188,7 @@ export async function buildExport(n: number): Promise<{ fileName: string; data: 
   styleHeader(bs);
   folder.file("phase_b.xlsx", await toBuffer(bwb));
 
+  await addProducts(folder, n, project);
   await addStoryboard(folder, n, project, phaseB);
 
   folder.file("project.json", JSON.stringify(project, null, 2));

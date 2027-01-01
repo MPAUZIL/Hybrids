@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-defaults";
 import { CHANCES, DEFAULT_PARAMS, FIRST_FORM, FORMS, ID, MAX_COUNT, PARAMS } from "@/lib/mechanisms/self-organization";
 import type { Component, MechObject, Params, Side, Version } from "@/lib/mechanisms/types";
 import ParamControl from "./ParamControl";
 import { MethodMenu, ObjectColumn, loadPair } from "./Shell";
+import Finish from "./Finish";
 import { saveHybrid } from "./save";
+import { Session } from "./session";
 import { loadSprite, Space, type ChanceKind, type Sprite } from "./sim";
 
 type Texts = Settings["mechanisms"];
@@ -59,6 +61,7 @@ interface Result {
  * or go back to the box and try again.
  */
 export default function SelfOrganization() {
+  const session = useContext(Session);
   const [t, setT] = useState<Texts>(DEFAULT_SETTINGS.mechanisms);
   const [m, setM] = useState<SoTexts>(DEFAULT_SETTINGS.selfOrganization);
   const [obj, setObj] = useState<Record<Side, MechObject> | null>(null);
@@ -70,8 +73,6 @@ export default function SelfOrganization() {
   const [kept, setKept] = useState<Version[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [last, setLast] = useState("");
-  const [naming, setNaming] = useState<string | null>(null);
-  const [saved, setSaved] = useState("");
 
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -87,7 +88,7 @@ export default function SelfOrganization() {
         if (j.selfOrganization) setM((x) => ({ ...x, ...j.selfOrganization }));
       })
       .catch(() => {});
-    loadPair().then(setObj).catch((e) => setError(String(e)));
+    loadPair(session).then(setObj).catch((e) => setError(String(e)));
   }, []);
 
   const ready = parts.length > 0 && parts.every((p) => sprites[p.key]);
@@ -208,30 +209,22 @@ export default function SelfOrganization() {
     setResult({ arrangement: v.source || "", form: Math.max(0, FORMS.indexOf(v.description as (typeof FORMS)[number])), image: v.image, keptId: v.id });
   };
 
-  const save = async () => {
-    if (naming === null || !obj) return;
-    const k = keep() ?? (kept.length ? { v: kept[kept.length - 1], all: kept } : null);
+  const save = async (name: string, request: string) => {
+    if (!obj) return;
+    const k = keep();
     if (!k) return;
-    const name = naming.trim() || k.v.title;
-    setError("");
-    try {
-      const r = await saveHybrid({
-        mechanism: ID,
-        ids: { A: obj.A.id, B: obj.B.id },
-        analysis: { components: parts.map(({ side, name, count, size, n }) => ({ side, name, suggested: count, size, used: n })) },
-        versions: k.all,
-        chosenId: k.v.id,
-        name,
-      });
-      setSaved(r.saved);
-      setNaming(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await saveHybrid(session, {
+      mechanism: ID,
+      ids: { A: obj.A.id, B: obj.B.id },
+      analysis: { components: parts.map(({ side, name, count, size, n }) => ({ side, name, suggested: count, size, used: n })) },
+      versions: k.all,
+      chosenId: k.v.id,
+      name,
+      request,
+    });
   };
 
   const busy = !!result && !result.image && !result.error;
-  const canSave = !!result?.image || kept.length > 0;
 
   const setCount = (key: string, n: number) =>
     setParts((ps) => ps.map((p) => (p.key === key ? { ...p, n: Math.max(0, Math.min(MAX_COUNT, n)) } : p)));
@@ -268,7 +261,7 @@ export default function SelfOrganization() {
 
   return (
     <div className="cl">
-      <MethodMenu active={2} title={t.menuTitle} comingSoon={t.comingSoon} />
+      <MethodMenu active={2} title={t.menuTitle} made={parts.length > 0} />
 
       <div className="cl-work">
         <div className="cl-title">
@@ -414,31 +407,7 @@ export default function SelfOrganization() {
               <button className="primary" onClick={() => makeObject()} disabled={busy}>
                 {m.objectButton}
               </button>
-              {naming === null ? (
-                <button className="ghost" disabled={!canSave} onClick={() => setNaming(result?.keptId ? kept.find((v) => v.id === result.keptId)!.title : `Object ${kept.length + (result?.image ? 1 : 0)}`)}>
-                  {t.saveButton}
-                </button>
-              ) : (
-                <form
-                  className="cl-name"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    save();
-                  }}
-                >
-                  <label htmlFor="hybrid-name">{t.nameLabel}</label>
-                  <input id="hybrid-name" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus maxLength={80} />
-                  <div className="row">
-                    <button className="primary" type="submit">
-                      {t.saveConfirmButton}
-                    </button>
-                    <button className="link" type="button" onClick={() => setNaming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-              {saved && naming === null && <small className="cl-saved">{t.savedText}</small>}
+              <Finish t={t} disabled={!result?.image} save={save} />
             </div>
           </section>
         )}
