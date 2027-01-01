@@ -464,6 +464,24 @@ a.cl-thumb{display:block}
 .sx-result-buttons .primary{padding:8px 16px}
 .sx-result-buttons .ghost{color:#fff;border-color:#fff6}
 
+/* Method 8: Grid — one object over the other; the cells of the grid turn over */
+.gr-sheet{position:relative;width:min(92cqw,94cqh);aspect-ratio:1}
+.gr-sheet canvas{width:100%;height:100%;display:block;border-radius:3px;cursor:pointer;touch-action:none;user-select:none}
+.gr-desk{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1.1fr) 1px minmax(0,1.2fr);align-items:start}
+.gr-desk .cl-desk-divider{align-self:stretch}
+.gr-desk .pc-choices{flex:none;align-items:flex-start;align-content:flex-start}
+.gr-desk .pc.slider .pc-body{flex:none}
+/* 2–16: only a few numbers are written under the slider, and the chosen one */
+.gr-density .pc-stops button{visibility:hidden}
+.gr-density .pc-stops button:is(:nth-child(1),:nth-child(5),:nth-child(10),:nth-child(15),.on){visibility:visible}
+.gr-density .pc-stops button:is(:has(+ .on),.on + button){visibility:hidden}
+.gr-desk .sx-arrange .pc-label{height:auto}
+.gr-switch{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;color:var(--ink);font-size:12.5px;margin-top:12px;cursor:pointer}
+.gr-switch i{width:34px;height:20px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.gr-switch i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.gr-switch[aria-checked=true] i{background:var(--mix)}
+.gr-switch[aria-checked=true] i::after{transform:translateX(14px)}
+
 /* small screens: let the page scroll instead of squeezing */
 @media (max-width:1000px),(max-height:640px){
   .cl{height:auto;overflow:visible;grid-template-columns:1fr}

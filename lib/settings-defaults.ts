@@ -513,6 +513,50 @@ export interface Settings {
     /** Inserted as {previous} when updating. Placeholder: {changes} */
     previousText: string;
   };
+  grid: {
+    name: string;
+    /** The instruction on the button in the middle, before starting. */
+    instruction: string;
+    principle: string;
+    /** One rule per line (not shown on the screen). */
+    rules: string;
+    clickHint: string;
+    linesLabel: string;
+    randomButton: string;
+    swapButton: string;
+    coverButton: string;
+    captureButton: string;
+    /** Turns the square into one object (Gemini). */
+    objectButton: string;
+    objectLoadingText: string;
+    keepButton: string;
+    againButton: string;
+    backButton: string;
+    /**
+     * Gemini: the square becomes one object. Sent with the square, then both objects.
+     * Placeholders: {nameA} {nameB} {grid} {cells} {cuts} {form} {output}
+     */
+    objectPrompt: string;
+    /** Inserted as {cuts}, one per stop of the scale, visible seams → blended into one. */
+    cutsSeams: string;
+    cutsLeaningSeams: string;
+    cutsBetween: string;
+    cutsLeaningBlended: string;
+    cutsBlended: string;
+    /** Inserted as {output}, following the colour setting of the square. */
+    outputColour: string;
+    outputBlackWhite: string;
+    /** Added when the scale moves on an object they see. Placeholders: {from} {step} {direction} */
+    shiftText: string;
+    /** Label of the scale over the object. */
+    scaleLabel: string;
+    /** Inserted as {form}, one per stop of the scale, sculptural → functional. */
+    formSculptural: string;
+    formLeaningSculptural: string;
+    formBetween: string;
+    formLeaningFunctional: string;
+    formFunctional: string;
+  };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -1281,6 +1325,59 @@ Return:
 Look closely at what is really in each picture. better: "first" or "second", the one with the less disturbing faults: nothing floats, what makes each object work is where that object has it, no extra parts, real materials behave as they do in reality, both objects can be recognised, and the picture alone shows what the object is for. When they are equally good, choose the one closer to the design.`,
     fixText: "\nAn earlier drawing of this object was wrong. Avoid this fault: {problem}",
     previousText: "Photo 3 is the previous version of this object. Its use was changed: {changes} Draw the new version described above, not a copy of photo 3: the differences must be obvious when the two pictures are compared. Keep what the description does not change.",
+  },
+  grid: {
+    name: "Flip and combine",
+    instruction: "Flip and combine",
+    principle: "Create a new identity object by combining selected features from two distinct objects.",
+    rules: `Place one identity object in front and hide the other behind it.
+Open parts of the grid to reveal selected details of the hidden object.
+Combine the details of both objects into one image, allowing both original identities to remain recognizable.`,
+    clickHint: "Click to reveal the hidden object · drag to reveal more · click again to cover",
+    linesLabel: "Show grid",
+    randomButton: "Reveal at random",
+    swapButton: "Turn everything over",
+    coverButton: "Cover everything",
+    captureButton: "Capture this combination",
+    objectButton: "Make it an object",
+    objectLoadingText: "Turning the grid into one object…",
+    keepButton: "Keep this one",
+    againButton: "Again",
+    backButton: "Back to the grid",
+    objectPrompt: `The first image is a collage of two identity objects, the {nameA} (second image) and the {nameB} (third image). Both were placed on the same square, one exactly over the other, and the square was divided into {grid}. Each piece shows either one object or the other: {cells}.
+Turn this collage into ONE single, new, physical object that could really be made: a three-dimensional object, not a flat picture, a tiled panel or a print of the collage.
+- Keep the composition of the collage: its outline, its proportions, and which details of each object appear where.
+- Every detail that is visible in the collage keeps the shape, material and pattern of the object it comes from, recognisable, as in the second and third images.
+- Where a detail of one object meets a detail of the other, they are physically joined.
+- Empty white areas of the collage are empty space around or inside the object.
+- Both identities must remain recognisable in the new object.
+{cuts}
+{form}
+{output}`,
+    cutsSeams:
+      "The grid stays visible: the object is clearly assembled from separate pieces that follow the divisions of the collage, with real seams, joints or steps between them.",
+    cutsLeaningSeams: "The pieces read as parts of one object, joined by visible but neat seams that follow the divisions of the collage.",
+    cutsBetween: "The pieces flow into each other, but the divisions of the collage can still be read.",
+    cutsLeaningBlended: "The pieces mostly merge into one continuous form; the divisions of the collage are only hinted at.",
+    cutsBlended:
+      "The pieces are blended into one seamless, continuous object; there are no visible cuts, only the mixture of the two identities.",
+    outputColour:
+      "Take the real materials, colours and patterns from the second and third images. Show the whole object alone and complete, centred, on a plain light grey studio background with a soft shadow under it, even light, product photograph. No text, no people, no hands.",
+    outputBlackWhite:
+      "Make it a black-and-white photograph: only shades of grey, no colour at all. Take the real materials, textures and patterns from the second and third images. Show the whole object alone and complete, centred, on a plain light grey studio background with a soft shadow under it, even light, product photograph. No text, no people, no hands.",
+    shiftText:
+      "The fourth image is the object made from this collage a moment ago, which was {from}. Start from that object and take {step} {direction}. Keep the details of both identities recognisable, but change its form, structure and purpose clearly: the difference from the fourth image must be obvious at first sight.",
+    scaleLabel: "More sculptural · more functional",
+    formSculptural:
+      "It is a sculpture: an expressive, autonomous form with no practical use. Keep the tension between the details of the two objects.",
+    formLeaningSculptural:
+      "It is mostly a sculpture, with only a hint of a possible use: something could rest on it, hang from it or be held by it.",
+    formBetween:
+      "It sits between sculpture and use: an object with a clear possible function that still reads first as an expressive form.",
+    formLeaningFunctional:
+      "It is mostly a usable object, for example a lamp, a vessel, a stand, a shelf, a seat or a holder, whose form comes from the collage. Reorganise the details only as much as needed for it to work.",
+    formFunctional:
+      "It is a fully functional everyday object that someone would use at home. Decide what it is from the details in the collage, and reorganise them as needed so it clearly works, keeping both identities recognisable.",
   },
 };
 
